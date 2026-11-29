@@ -1,0 +1,1249 @@
+"use client";
+
+import React, { useState, useEffect } from "react";
+import {
+  Mic,
+  PhoneCall,
+  ShieldCheck,
+  Send,
+  Download,
+  CheckCircle2,
+  PhoneIncoming,
+  Camera,
+  RefreshCw,
+  BellRing,
+  Volume2,
+  X,
+  IndianRupee,
+  PackageCheck,
+  Sparkles,
+  TrendingUp,
+  Sun,
+  Moon,
+  Store,
+  User,
+  Building2,
+  Languages,
+  Zap
+} from "lucide-react";
+import {
+  initialProducts,
+  initialOrders,
+  initialAlerts,
+  Order,
+  ProactiveAlert,
+  Product
+} from "@/lib/mock-db";
+import { generateOrderPdf } from "@/lib/pdf-service";
+
+interface ShopProfile {
+  shopName: string;
+  ownerName: string;
+  phone: string;
+  category: string;
+  language: string;
+}
+
+const defaultProfile: ShopProfile = {
+  shopName: "Sharma Hardware & Electricals",
+  ownerName: "Rajesh Sharma",
+  phone: "+91 98450 77889",
+  category: "Hardware & Building Materials",
+  language: "Hinglish (Hindi + English)",
+};
+
+export default function CounterCockpit() {
+  const [activeTab, setActiveTab] = useState<"COUNTER_VOICE" | "CALL_SIMULATOR" | "SHOP_PA" | "BILL_SCANNER">("COUNTER_VOICE");
+  const [orders, setOrders] = useState<Order[]>(initialOrders);
+  const [products, setProducts] = useState<Product[]>(initialProducts);
+  const [alerts, setAlerts] = useState<ProactiveAlert[]>(initialAlerts);
+  
+  // Theme state: "dark" or "light", default to bright/light mode!
+  const [theme, setTheme] = useState<"dark" | "light">("light");
+  const [mounted, setMounted] = useState(false);
+
+  // Shop Profile & Onboarding State
+  const [shopProfile, setShopProfile] = useState<ShopProfile>(defaultProfile);
+  const [profileDraft, setProfileDraft] = useState<ShopProfile>(defaultProfile);
+  const [showOnboardingModal, setShowOnboardingModal] = useState(false);
+
+  useEffect(() => {
+    setMounted(true);
+    
+    // Restore Theme (default to light mode!)
+    const savedTheme = localStorage.getItem("flowpulse_theme") as "dark" | "light" | null;
+    if (savedTheme) {
+      setTheme(savedTheme);
+      applyTheme(savedTheme);
+    } else {
+      setTheme("light");
+      applyTheme("light");
+    }
+
+    // Register PWA Service Worker for mobile install
+    if (typeof window !== "undefined" && "serviceWorker" in navigator) {
+      navigator.serviceWorker.register("/sw.js").catch(() => {});
+    }
+
+    // Restore Store Profile
+    try {
+      const savedProfile = localStorage.getItem("flowpulse_profile");
+      const onboarded = localStorage.getItem("flowpulse_onboarded");
+      if (savedProfile) {
+        const parsed = JSON.parse(savedProfile);
+        setShopProfile(parsed);
+        setProfileDraft(parsed);
+        if (parsed.phone) setRecipientPhone(parsed.phone);
+      }
+      // If first-time visitor, show onboarding modal automatically!
+      if (!onboarded) {
+        setShowOnboardingModal(true);
+      }
+    } catch (e) {
+      // storage fallback
+    }
+  }, []);
+
+  const applyTheme = (targetTheme: "dark" | "light") => {
+    if (typeof document !== "undefined") {
+      const root = document.documentElement;
+      if (targetTheme === "dark") {
+        root.classList.add("dark");
+        root.classList.remove("light");
+      } else {
+        root.classList.remove("dark");
+        root.classList.add("light");
+      }
+    }
+  };
+
+  const handleToggleTheme = () => {
+    const nextTheme = theme === "dark" ? "light" : "dark";
+    setTheme(nextTheme);
+    try {
+      localStorage.setItem("flowpulse_theme", nextTheme);
+    } catch (e) {
+      // storage unavailable fallback
+    }
+    applyTheme(nextTheme);
+  };
+
+  const handleSaveProfile = (profileToSave: ShopProfile) => {
+    setShopProfile(profileToSave);
+    if (profileToSave.phone) {
+      setRecipientPhone(profileToSave.phone);
+    }
+    try {
+      localStorage.setItem("flowpulse_profile", JSON.stringify(profileToSave));
+      localStorage.setItem("flowpulse_onboarded", "true");
+    } catch (e) {}
+    setShowOnboardingModal(false);
+    showToast(`🏪 Store Profile Saved: ${profileToSave.shopName}`);
+    speakText(`${profileToSave.shopName} counter active. Voice engine ready.`);
+  };
+
+  const handleJudgeDemoBypass = () => {
+    handleSaveProfile(defaultProfile);
+    showToast("⚡ Judge Fast-Pass: Sharma Hardware demo store loaded!");
+  };
+
+  // Live Microphone & Voice Input State
+  const [voiceInput, setVoiceInput] = useState("");
+  const [isProcessing, setIsProcessing] = useState(false);
+  const [pendingQuote, setPendingQuote] = useState<Order | null>(null);
+  const [quoteWarning, setQuoteWarning] = useState<string | null>(null);
+  const [paChatMessage, setPaChatMessage] = useState<string | null>(null);
+  const [isListening, setIsListening] = useState(false);
+  const [recipientPhone, setRecipientPhone] = useState("+91 98450 12345");
+
+  // Inbound Call Simulator State
+  const [callScenario, setCallScenario] = useState<"NEW_ORDER" | "OUT_OF_STOCK" | "SPAM" | "DELIVERY">("NEW_ORDER");
+  const [callStatus, setCallStatus] = useState<"IDLE" | "RINGING" | "CONNECTED" | "COMPLETED">("IDLE");
+  const [callLogs, setCallLogs] = useState<Array<{ sender: "caller" | "ai"; text: string }>>([]);
+
+  // Bill Scanner State
+  const [scannedResult, setScannedResult] = useState<any | null>(null);
+  const [isScanning, setIsScanning] = useState(false);
+
+  // Toast & Time
+  const [toast, setToast] = useState<string | null>(null);
+  const [currentTime, setCurrentTime] = useState("");
+
+  useEffect(() => {
+    setCurrentTime(new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }));
+    const timer = setInterval(() => {
+      setCurrentTime(new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }));
+    }, 10000);
+    return () => clearInterval(timer);
+  }, []);
+
+  const showToast = (msg: string) => {
+    setToast(msg);
+    setTimeout(() => setToast(null), 4000);
+  };
+
+  // Browser Text-To-Speech for real spoken audio
+  const speakText = (text: string) => {
+    if (typeof window !== "undefined" && "speechSynthesis" in window) {
+      window.speechSynthesis.cancel();
+      const utterance = new SpeechSynthesisUtterance(text);
+      utterance.lang = "hi-IN";
+      utterance.rate = 1.0;
+      window.speechSynthesis.speak(utterance);
+    }
+  };
+
+  // Real Microphone Recording using Web Speech API
+  const startLiveMic = () => {
+    if (typeof window === "undefined") return;
+    const SpeechRecognition =
+      (window as any).SpeechRecognition || (window as any).webkitSpeechRecognition;
+
+    if (!SpeechRecognition) {
+      showToast("Speech Recognition not supported in this browser. Please type or use presets.");
+      return;
+    }
+
+    try {
+      const recognition = new SpeechRecognition();
+      recognition.lang = "hi-IN";
+      recognition.interimResults = true;
+      recognition.continuous = false;
+
+      recognition.onstart = () => {
+        setIsListening(true);
+        showToast("🎙️ Listening... Speak naturally in Hindi, Hinglish or English!");
+      };
+
+      recognition.onresult = (event: any) => {
+        const transcript = Array.from(event.results)
+          .map((result: any) => result[0].transcript)
+          .join("");
+        setVoiceInput(transcript);
+      };
+
+      recognition.onerror = (event: any) => {
+        setIsListening(false);
+        if (event.error === "not-allowed" || event.error === "service-not-allowed") {
+          showToast("🎙️ Mic Blocked: Mobile Chrome requires HTTPS. Test on your Mac or tap the contact presets below!");
+        } else {
+          showToast(`Mic Notice: ${event.error || "Could not hear audio"}`);
+        }
+      };
+
+      recognition.onend = () => {
+        setIsListening(false);
+      };
+
+      recognition.start();
+    } catch (e) {
+      setIsListening(false);
+      showToast("Could not access microphone.");
+    }
+  };
+
+  // Handle 4-Second WhatsApp Voice Command
+  const handleProcessVoice = async (customTranscript?: string) => {
+    const textToProcess = customTranscript || voiceInput;
+    if (!textToProcess.trim()) return;
+
+    setIsProcessing(true);
+    try {
+      const res = await fetch("/api/voice-order", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ transcript: textToProcess, channel: "WHATSAPP_VOICE" }),
+      });
+      const data = await res.json();
+      if (data.success && data.order) {
+        setPendingQuote(data.order);
+        if (data.matchedContactPhone) {
+          setRecipientPhone(data.matchedContactPhone);
+        }
+        if (data.paResponse) {
+          setPaChatMessage(data.paResponse);
+          speakText(data.paResponse);
+        }
+        if (data.marginWarning) {
+          setQuoteWarning(data.marginWarningMsg);
+        } else {
+          setQuoteWarning(null);
+        }
+      }
+    } catch (err) {
+      showToast("Error processing voice prompt");
+    } finally {
+      setIsProcessing(false);
+    }
+  };
+
+  // Confirm and Send Quote to REAL WhatsApp Application
+  const handleConfirmQuote = () => {
+    if (!pendingQuote) return;
+    const confirmedOrder: Order = {
+      ...pendingQuote,
+      status: "CONFIRMED",
+    };
+    setOrders([confirmedOrder, ...orders]);
+
+    const itemsText = confirmedOrder.items
+      .map((i) => `• ${i.quantity}x ${i.productName} @ ₹${i.unitPrice} = ₹${i.total.toFixed(0)}`)
+      .join("\n");
+
+    const message = `*ESTIMATE & TAX INVOICE*\n*${shopProfile.shopName}*\n--------------------------------\n*Order Ref:* ${confirmedOrder.orderNumber}\n*Customer:* ${confirmedOrder.customerName}\n*Delivery:* ${confirmedOrder.logistics.replace("_", " ")}\n\n*Items Ordered:*\n${itemsText}\n\n*Total Amount Payable:* ₹${confirmedOrder.totalAmount.toFixed(0)}\n*Payment Status:* Pending (UPI Link Attached)\n\n*Pay Instantly via UPI (PhonePe / GPay):*\nhttps://upi.pay.flowpulse.app/${confirmedOrder.id}\n\n_Thank you for your business! Powered by Flow Pulse_`;
+
+    let phone = recipientPhone.replace(/[^0-9]/g, "");
+    if (!phone || phone === "91") {
+      phone = confirmedOrder.customerPhone.replace(/[^0-9]/g, "");
+    }
+
+    const whatsappUrl = `https://wa.me/${phone}?text=${encodeURIComponent(message)}`;
+    window.open(whatsappUrl, "_blank");
+
+    setPendingQuote(null);
+    showToast(`🚀 Dispatched to WhatsApp (+${phone})!`);
+    speakText(`${confirmedOrder.customerName} ko quote WhatsApp pe bhej diya gaya hai.`);
+  };
+
+  // Download GST PDF
+  const handleDownloadPdf = (order: Order) => {
+    const doc = generateOrderPdf(order, shopProfile.shopName);
+    doc.save(`Invoice_${order.orderNumber}.pdf`);
+    showToast(`📄 Downloaded Invoice_${order.orderNumber}.pdf`);
+  };
+
+  // Simulate Inbound Phone Call
+  const handleStartCallSimulation = async () => {
+    setCallStatus("RINGING");
+    setCallLogs([]);
+
+    setTimeout(async () => {
+      setCallStatus("CONNECTED");
+      let callerText = "";
+      if (callScenario === "NEW_ORDER") {
+        callerText = "Bhaiya 10 bori Birla White cement aur 2 bundle Finolex wire ka rate bata do.";
+      } else if (callScenario === "OUT_OF_STOCK") {
+        callerText = "Bhaiya mujhe 10 bundle Finolex 2.5 wire urgent chahiye.";
+      } else if (callScenario === "SPAM") {
+        callerText = "Good morning sir! HDFC Bank se pre-approved personal loan offer hai.";
+      } else if (callScenario === "DELIVERY") {
+        callerText = "Bhaiya tempo leke dukan ke bahar aa gaya hoon, maal unload karwana hai.";
+      }
+
+      setCallLogs([{ sender: "caller", text: callerText }]);
+
+      const res = await fetch("/api/telephony-webhook", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ callerText, callerPhone: "+91 98450 77889" }),
+      });
+      const data = await res.json();
+
+      setCallLogs((prev) => [...prev, { sender: "ai", text: data.audioResponse }]);
+      speakText(data.audioResponse);
+
+      if (data.order) {
+        setOrders((prev) => [data.order, ...prev]);
+      }
+      if (data.notificationToOwner) {
+        showToast(data.notificationToOwner);
+      }
+
+      setCallStatus("COMPLETED");
+    }, 1800);
+  };
+
+  // 1-Shot Bill Scan
+  const handleScanBill = async () => {
+    setIsScanning(true);
+    try {
+      const res = await fetch("/api/scan-bill", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({}),
+      });
+      const data = await res.json();
+      setScannedResult(data.extractedData);
+      if (data.alertGenerated) {
+        setAlerts((prev) => [
+          {
+            id: `alt_${Date.now()}`,
+            type: "PRICE_DRIFT",
+            severity: "URGENT",
+            title: data.alertGenerated.title,
+            message: data.alertGenerated.message,
+            actionText: "Accept New Target Price",
+            timestamp: "Just now",
+          },
+          ...prev,
+        ]);
+      }
+      showToast("✨ 1-Shot Bill Scanned! Cement wholesale surged +₹15. Retail target auto-adjusted.");
+    } catch (e) {
+      showToast("Scanning failed");
+    } finally {
+      setIsScanning(false);
+    }
+  };
+
+  return (
+    <main className="min-h-screen flex flex-col max-w-6xl mx-auto p-4 sm:p-7 pb-28 transition-colors duration-200">
+      {/* Toast Notification */}
+      {toast && (
+        <div className="fixed top-5 right-5 z-50 bg-gradient-to-r from-amber-700 to-orange-600 text-white px-5 py-3.5 rounded-2xl shadow-2xl flex items-center gap-2.5 border border-amber-400/40 animate-in fade-in slide-in-from-top-4 duration-300">
+          <CheckCircle2 className="w-5 h-5 text-amber-200" />
+          <span className="text-xs font-semibold tracking-wide">{toast}</span>
+        </div>
+      )}
+
+      {/* Top Luxury Executive Header */}
+      <header className="glass-panel p-4 sm:p-5 rounded-3xl mb-7 flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
+        <div className="flex items-center gap-3.5">
+          <div className="w-12 h-12 rounded-2xl bg-gradient-to-tr from-amber-700 via-orange-600 to-amber-500 p-[1.5px] shadow-lg shadow-orange-700/25">
+            <div className="w-full h-full bg-pearl-50 dark:bg-espresso-950 rounded-[14px] flex items-center justify-center overflow-hidden">
+              <img src="/icon.svg" alt="Flow Pulse" className="w-8 h-8 object-contain" />
+            </div>
+          </div>
+          <div>
+            <div className="flex items-center gap-2.5">
+              <h1 className="text-xl font-extrabold tracking-tight text-espresso-950 dark:text-pearl-50 flex items-center gap-1.5">
+                Flow Pulse
+                <Sparkles className="w-4 h-4 text-amber-600 inline" />
+              </h1>
+              <span className="text-[11px] font-extrabold bg-amber-100/90 text-cognac-950 border border-bronze-400 px-3 py-0.5 rounded-full tracking-wider uppercase font-mono shadow-sm dark:bg-cognac-950/80 dark:text-bronze-300 dark:border-bronze-600/50">
+                Bharat Edition
+              </span>
+            </div>
+            <p className="text-xs text-espresso-700 dark:text-espresso-300 font-semibold mt-0.5">
+              {shopProfile.shopName} • {shopProfile.category} • Counter AI Active
+            </p>
+          </div>
+        </div>
+
+        <div className="flex items-center gap-2.5 w-full sm:w-auto justify-end text-xs flex-wrap">
+          {/* Store Profile & Onboarding Settings Button */}
+          <button
+            onClick={() => {
+              setProfileDraft(shopProfile);
+              setShowOnboardingModal(true);
+            }}
+            className="flex items-center gap-1.5 px-3.5 py-2 rounded-xl border-2 transition-all text-xs font-bold shadow-sm cursor-pointer bg-white hover:bg-pearl-100 border-bronze-300/80 text-espresso-950 shadow-pearl-200 dark:bg-espresso-900 dark:hover:bg-espresso-850 dark:border-bronze-700/50 dark:text-bronze-200"
+            title="Configure Store Name, WhatsApp Phone & Dialect"
+          >
+            <Store className="w-3.5 h-3.5 text-cognac-700 dark:text-bronze-400" />
+            <span>Store Profile</span>
+          </button>
+
+          {/* Dual Theme Toggle: Bright vs Dark (Persistent) */}
+          <button
+            onClick={handleToggleTheme}
+            className={`flex items-center gap-2 px-3.5 py-2 rounded-xl border-2 transition-all text-xs font-bold shadow-sm cursor-pointer ${
+              theme === "dark"
+                ? "bg-espresso-900 hover:bg-espresso-850 border-bronze-700/50 text-bronze-300"
+                : "bg-white hover:bg-pearl-100 border-bronze-300/80 text-espresso-950 shadow-pearl-200"
+            }`}
+            title="Toggle Bright / Dark Luxury Theme"
+          >
+            {theme === "dark" ? (
+              <>
+                <Sun className="w-4 h-4 text-bronze-400" />
+                <span>☀️ Bright</span>
+              </>
+            ) : (
+              <>
+                <Moon className="w-4 h-4 text-cognac-700" />
+                <span>🌙 Dark</span>
+              </>
+            )}
+          </button>
+
+          <div className="flex items-center gap-2 px-3.5 py-2 rounded-xl bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-300 dark:border-emerald-700/50 text-emerald-950 dark:text-emerald-300 font-bold shadow-sm">
+            <span className="relative flex h-2 w-2">
+              <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-500 opacity-75"></span>
+              <span className="relative inline-flex rounded-full h-2 w-2 bg-emerald-600"></span>
+            </span>
+            Cloud Voice Active
+          </div>
+
+          <span
+            className="px-3.5 py-2 rounded-xl border-2 font-mono font-bold tracking-wider bg-white dark:bg-espresso-900 border-bronze-300/80 dark:border-bronze-700/50 text-espresso-950 dark:text-bronze-200 shadow-sm"
+            suppressHydrationWarning
+          >
+            {currentTime || "00:00"}
+          </span>
+        </div>
+      </header>
+
+      {/* Primary KPI Strip */}
+      <section className="grid grid-cols-2 md:grid-cols-4 gap-3.5 mb-7">
+        <div className="glass-panel p-4 sm:p-5 rounded-2xl relative overflow-hidden">
+          <span className="text-[11px] font-bold tracking-wider uppercase text-espresso-700 dark:text-espresso-300 flex items-center gap-1.5">
+            <IndianRupee className="w-3.5 h-3.5 text-amber-700 dark:text-bronze-400" /> Today's Sales
+          </span>
+          <p className="text-2xl sm:text-3xl font-extrabold cognac-gradient-text tracking-tight mt-1.5 font-mono">
+            ₹14,840
+          </p>
+          <span className="text-[11px] text-emerald-700 dark:text-emerald-400 font-bold flex items-center gap-1 mt-1">
+            <TrendingUp className="w-3 h-3" /> +24% recovered revenue
+          </span>
+        </div>
+
+        <div className="glass-panel p-4 sm:p-5 rounded-2xl relative overflow-hidden">
+          <span className="text-[11px] font-bold tracking-wider uppercase text-espresso-700 dark:text-espresso-300 flex items-center gap-1.5">
+            <PhoneIncoming className="w-3.5 h-3.5 text-cognac-700 dark:text-bronze-400" /> Rescued Calls
+          </span>
+          <p className="text-2xl sm:text-3xl font-extrabold bronze-gradient-text tracking-tight mt-1.5 font-mono">
+            6 Calls
+          </p>
+          <span className="text-[11px] text-espresso-700 dark:text-espresso-300 font-bold flex items-center gap-1 mt-1">
+            ₹7,600 sales saved from missed calls
+          </span>
+        </div>
+
+        <div className="glass-panel p-4 sm:p-5 rounded-2xl relative overflow-hidden">
+          <span className="text-[11px] font-bold tracking-wider uppercase text-espresso-700 dark:text-espresso-300 flex items-center gap-1.5">
+            <ShieldCheck className="w-3.5 h-3.5 text-emerald-700 dark:text-emerald-400" /> Protected Margin
+          </span>
+          <p className="text-2xl sm:text-3xl font-extrabold text-emerald-700 dark:text-emerald-400 tracking-tight mt-1.5 font-mono">
+            14.2%
+          </p>
+          <span className="text-[11px] text-emerald-700 dark:text-emerald-400/90 font-bold flex items-center gap-1 mt-1">
+            0% under-cost leakage
+          </span>
+        </div>
+
+        <div className="glass-panel p-4 sm:p-5 rounded-2xl relative overflow-hidden">
+          <span className="text-[11px] font-bold tracking-wider uppercase text-espresso-700 dark:text-espresso-300 flex items-center gap-1.5">
+            <BellRing className="w-3.5 h-3.5 text-rose-600" /> Shop PA Alerts
+          </span>
+          <p className="text-2xl sm:text-3xl font-extrabold text-espresso-950 dark:text-white tracking-tight mt-1.5 font-mono">
+            {alerts.length} Active
+          </p>
+          <span className="text-[11px] text-rose-700 dark:text-rose-400 font-bold flex items-center gap-1 mt-1">
+            1 Critical Depletion
+          </span>
+        </div>
+      </section>
+
+      {/* Navigation Tabs */}
+      <nav className="flex items-center gap-2 overflow-x-auto pb-2.5 mb-7 scrollbar-none">
+        <button
+          onClick={() => setActiveTab("COUNTER_VOICE")}
+          className={`flex items-center gap-2.5 px-5 py-2.5 rounded-2xl font-bold text-xs sm:text-sm whitespace-nowrap transition-all duration-200 cursor-pointer ${
+            activeTab === "COUNTER_VOICE"
+              ? "bg-gradient-to-r from-amber-700 via-orange-600 to-amber-600 text-white shadow-lg shadow-orange-700/25 ring-2 ring-amber-400/30"
+              : "glass-panel text-espresso-800 hover:text-espresso-950 dark:text-espresso-300 dark:hover:text-white border-2 border-bronze-200/80 dark:border-espresso-700"
+          }`}
+        >
+          <Mic className="w-4 h-4" /> 4-Sec Voice Counter
+        </button>
+
+        <button
+          onClick={() => setActiveTab("CALL_SIMULATOR")}
+          className={`flex items-center gap-2.5 px-5 py-2.5 rounded-2xl font-bold text-xs sm:text-sm whitespace-nowrap transition-all duration-200 cursor-pointer ${
+            activeTab === "CALL_SIMULATOR"
+              ? "bg-gradient-to-r from-amber-700 via-orange-600 to-amber-600 text-white shadow-lg shadow-orange-700/25 ring-2 ring-amber-400/30"
+              : "glass-panel text-espresso-800 hover:text-espresso-950 dark:text-espresso-300 dark:hover:text-white border-2 border-bronze-200/80 dark:border-espresso-700"
+          }`}
+        >
+          <PhoneCall className="w-4 h-4" /> 24/7 Phone Call Closer
+        </button>
+
+        <button
+          onClick={() => setActiveTab("SHOP_PA")}
+          className={`flex items-center gap-2.5 px-5 py-2.5 rounded-2xl font-bold text-xs sm:text-sm whitespace-nowrap transition-all duration-200 cursor-pointer ${
+            activeTab === "SHOP_PA"
+              ? "bg-gradient-to-r from-amber-700 via-orange-600 to-amber-600 text-white shadow-lg shadow-orange-700/25 ring-2 ring-amber-400/30"
+              : "glass-panel text-espresso-800 hover:text-espresso-950 dark:text-espresso-300 dark:hover:text-white border-2 border-bronze-200/80 dark:border-espresso-700"
+          }`}
+        >
+          <BellRing className="w-4 h-4" /> Proactive Shop PA ({alerts.length})
+        </button>
+
+        <button
+          onClick={() => setActiveTab("BILL_SCANNER")}
+          className={`flex items-center gap-2.5 px-5 py-2.5 rounded-2xl font-bold text-xs sm:text-sm whitespace-nowrap transition-all duration-200 cursor-pointer ${
+            activeTab === "BILL_SCANNER"
+              ? "bg-gradient-to-r from-amber-700 via-orange-600 to-amber-600 text-white shadow-lg shadow-orange-700/25 ring-2 ring-amber-400/30"
+              : "glass-panel text-espresso-800 hover:text-espresso-950 dark:text-espresso-300 dark:hover:text-white border-2 border-bronze-200/80 dark:border-espresso-700"
+          }`}
+        >
+          <Camera className="w-4 h-4" /> 1-Shot Bill OCR
+        </button>
+      </nav>
+
+      {/* TAB 1: 4-SECOND POCKET VOICE COUNTER */}
+      {activeTab === "COUNTER_VOICE" && (
+        <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+          <div className="lg:col-span-2 space-y-6">
+            {/* The Voice Command Box */}
+            <div className="glass-panel p-5 sm:p-6 rounded-3xl relative">
+              <div className="flex items-center justify-between mb-3.5">
+                <span className="text-[11px] font-extrabold uppercase tracking-wider text-cognac-800 dark:text-bronze-400 flex items-center gap-2">
+                  <Mic className="w-4 h-4 text-cognac-700 dark:text-bronze-400" /> Live Voice Input • Hinglish & Dialects
+                </span>
+                <span className="text-[11px] text-espresso-700 dark:text-espresso-300 font-mono font-semibold">
+                  Wispr Flow & WhatsApp Layer
+                </span>
+              </div>
+
+              <div className="relative">
+                <textarea
+                  value={voiceInput}
+                  onChange={(e) => setVoiceInput(e.target.value)}
+                  placeholder="Tap the glowing mic or speak: 'Sharma ji ko 10 bag Birla White cement 5% discount pe estimate bhejo'..."
+                  className="w-full bg-pearl-50 border-2 border-bronze-300/80 focus:border-cognac-600 rounded-2xl p-4 pr-16 text-espresso-950 placeholder:text-espresso-400 focus:outline-none text-sm h-28 resize-none shadow-sm dark:bg-espresso-950/90 dark:border-espresso-700 dark:focus:border-bronze-400 dark:text-pearl-50 dark:placeholder:text-espresso-500 dark:shadow-inner font-medium"
+                />
+                <button
+                  type="button"
+                  onClick={startLiveMic}
+                  className={`absolute right-3.5 bottom-3.5 p-3 rounded-2xl transition-all duration-300 cursor-pointer ${
+                    isListening
+                      ? "bg-rose-600 text-white animate-pulse shadow-xl shadow-rose-600/50 ring-4 ring-rose-500/30 scale-105"
+                      : "bg-gradient-to-tr from-amber-700 via-orange-600 to-amber-500 hover:from-amber-600 hover:to-orange-500 text-white shadow-lg shadow-orange-700/30 hover:scale-105"
+                  }`}
+                  title="Click to speak with your real microphone"
+                >
+                  <Mic className="w-5 h-5" />
+                </button>
+              </div>
+
+              {/* 1-Tap Realistic Scenarios with Contact Sync */}
+              <div className="mt-4">
+                <p className="text-[11px] text-espresso-700 dark:text-espresso-300 mb-2.5 font-bold tracking-wide flex items-center justify-between">
+                  <span>Or test with contact-sync voice presets:</span>
+                  <span className="text-[10px] text-amber-700 dark:text-bronze-400 font-mono">Synced with Phonebook</span>
+                </p>
+                <div className="flex flex-wrap gap-2.5">
+                  <button
+                    onClick={() => {
+                      const phrase = "Sharma ji ko 10 bag Birla White cement bhejo";
+                      setVoiceInput(phrase);
+                      handleProcessVoice(phrase);
+                    }}
+                    className="text-xs bg-amber-50/80 hover:bg-amber-100/90 text-espresso-950 border-2 border-bronze-300/80 px-3.5 py-2 rounded-xl transition flex items-center gap-1.5 cursor-pointer font-bold shadow-sm dark:bg-espresso-900 dark:hover:bg-espresso-850 dark:text-pearl-100 dark:border-bronze-700/50"
+                  >
+                    🏗️ Sharma ji ko 10 Bags Cement
+                  </button>
+
+                  <button
+                    onClick={() => {
+                      const phrase = "Ravi painter ko 2 bundle Finolex wire WhatsApp karo";
+                      setVoiceInput(phrase);
+                      handleProcessVoice(phrase);
+                    }}
+                    className="text-xs bg-orange-50/80 hover:bg-orange-100/90 text-cognac-950 border-2 border-cognac-300/80 px-3.5 py-2 rounded-xl transition flex items-center gap-1.5 cursor-pointer font-bold shadow-sm dark:bg-cognac-950/60 dark:hover:bg-cognac-900/60 dark:text-bronze-300 dark:border-bronze-600/50"
+                  >
+                    ⚡ Ravi Painter ko 2 Bundle Wire
+                  </button>
+
+                  <button
+                    onClick={() => {
+                      const phrase = "Mishra ji ko 15% discount lagao aur estimate bhejo";
+                      setVoiceInput(phrase);
+                      handleProcessVoice(phrase);
+                    }}
+                    className="text-xs bg-amber-100/80 hover:bg-amber-200/90 text-amber-950 border-2 border-amber-400 px-3.5 py-2 rounded-xl transition flex items-center gap-1.5 cursor-pointer font-bold shadow-sm dark:bg-amber-950/50 dark:text-amber-200 dark:border-amber-700/50"
+                  >
+                    ⚠️ Mishra ji (Margin Guard)
+                  </button>
+
+                  <button
+                    onClick={() => {
+                      const phrase = "Suresh contractor ko 5 bori cement site delivery bhejo";
+                      setVoiceInput(phrase);
+                      handleProcessVoice(phrase);
+                    }}
+                    className="text-xs bg-emerald-50/80 hover:bg-emerald-100/90 text-emerald-950 border-2 border-emerald-300/80 px-3.5 py-2 rounded-xl transition flex items-center gap-1.5 cursor-pointer font-bold shadow-sm dark:bg-emerald-950/40 dark:hover:bg-emerald-900/40 dark:text-emerald-300 dark:border-emerald-700/50"
+                  >
+                    🚚 Suresh ko Site Delivery
+                  </button>
+                </div>
+              </div>
+
+              <div className="mt-5 flex justify-end">
+                <button
+                  disabled={isProcessing}
+                  onClick={() => handleProcessVoice()}
+                  className="bg-gradient-to-r from-amber-700 via-orange-600 to-amber-600 hover:from-amber-600 hover:to-orange-500 text-white font-bold text-xs sm:text-sm px-6 py-2.5 rounded-xl shadow-lg shadow-orange-700/25 flex items-center gap-2 transition disabled:opacity-50 cursor-pointer"
+                >
+                  {isProcessing ? <RefreshCw className="w-4 h-4 animate-spin" /> : <Send className="w-4 h-4" />}
+                  Process Voice Intent
+                </button>
+              </div>
+            </div>
+
+            {/* Friendly AI PA (Personal Assistant) Response Bubble */}
+            {paChatMessage && (
+              <div className="p-4.5 rounded-3xl bg-amber-50/90 border-2 border-bronze-300 flex items-start gap-3.5 shadow-md animate-in fade-in slide-in-from-top-3 dark:bg-espresso-950/95 dark:border-bronze-700/60">
+                <div className="w-10 h-10 rounded-2xl bg-gradient-to-tr from-amber-700 via-orange-600 to-amber-500 flex items-center justify-center shrink-0 shadow-md">
+                  <Sparkles className="w-5 h-5 text-white" />
+                </div>
+                <div className="space-y-1.5 flex-1">
+                  <div className="flex items-center justify-between flex-wrap gap-2">
+                    <span className="text-xs font-extrabold text-cognac-950 dark:text-bronze-300 flex items-center gap-1.5">
+                      🤖 Flow Pulse Shop PA (Munimji AI)
+                    </span>
+                    <span className="text-[10px] bg-emerald-100 text-emerald-950 border border-emerald-300 font-bold px-2.5 py-0.5 rounded-full font-mono flex items-center gap-1">
+                      <CheckCircle2 className="w-3 h-3 text-emerald-600" /> Synced to Phonebook: {recipientPhone}
+                    </span>
+                  </div>
+                  <p className="text-xs text-espresso-900 dark:text-espresso-100 font-medium leading-relaxed">
+                    "{paChatMessage}"
+                  </p>
+                </div>
+              </div>
+            )}
+
+            {/* 2-Step WhatsApp Interactive Review Card Modal */}
+            {pendingQuote && (
+              <div className="glass-panel border-2 border-amber-600/80 rounded-3xl p-5 sm:p-6 shadow-2xl animate-in fade-in zoom-in-95 duration-200">
+                <div className="flex items-center justify-between pb-3.5 border-b border-bronze-200/80 dark:border-espresso-700">
+                  <div className="flex items-center gap-2.5">
+                    <span className="w-2.5 h-2.5 rounded-full bg-emerald-500 animate-ping"></span>
+                    <h3 className="font-extrabold text-espresso-950 dark:text-white text-base tracking-tight">
+                      WhatsApp Pre-Flight Review Card
+                    </h3>
+                  </div>
+                  <button onClick={() => setPendingQuote(null)} className="text-espresso-600 hover:text-espresso-950 dark:text-espresso-400 dark:hover:text-white p-1 rounded-lg cursor-pointer">
+                    <X className="w-5 h-5" />
+                  </button>
+                </div>
+
+                {quoteWarning && (
+                  <div className="my-3.5 bg-orange-50 border-2 border-orange-300 text-cognac-950 p-3.5 rounded-2xl text-xs flex items-start gap-2.5 dark:bg-cognac-950/60 dark:border-bronze-600/50 dark:text-bronze-200">
+                    <ShieldCheck className="w-4 h-4 text-cognac-700 shrink-0 mt-0.5 dark:text-bronze-400" />
+                    <span className="leading-relaxed font-bold">{quoteWarning}</span>
+                  </div>
+                )}
+
+                <div className="my-4.5 grid grid-cols-2 sm:grid-cols-4 gap-3 bg-pearl-100/70 border-2 border-bronze-200/80 p-4 rounded-2xl dark:bg-espresso-950/80 dark:border-espresso-700">
+                  <div>
+                    <span className="text-[11px] text-espresso-600 dark:text-espresso-400 font-bold uppercase tracking-wider">Customer</span>
+                    <p className="font-extrabold text-espresso-950 dark:text-white text-sm truncate mt-0.5">{pendingQuote.customerName}</p>
+                  </div>
+                  <div>
+                    <span className="text-[11px] text-espresso-600 dark:text-espresso-400 font-bold uppercase tracking-wider">Quantity & Item</span>
+                    <p className="font-extrabold text-espresso-950 dark:text-white text-sm mt-0.5">
+                      {pendingQuote.items[0]?.quantity}x {pendingQuote.items[0]?.productName.split(" ")[0]}
+                    </p>
+                  </div>
+                  <div>
+                    <span className="text-[11px] text-espresso-600 dark:text-espresso-400 font-bold uppercase tracking-wider">Total Quote</span>
+                    <p className="font-extrabold text-amber-800 dark:text-bronze-300 text-lg font-mono mt-0.5">
+                      ₹{pendingQuote.totalAmount.toFixed(0)}
+                    </p>
+                  </div>
+                  <div>
+                    <span className="text-[11px] text-espresso-600 dark:text-espresso-400 font-bold uppercase tracking-wider">Net Profit Margin</span>
+                    <p className="font-extrabold text-emerald-700 dark:text-emerald-400 text-lg font-mono mt-0.5">
+                      {pendingQuote.marginAverage}% ✅
+                    </p>
+                  </div>
+                </div>
+
+                {/* Recipient Phone Input for Real WhatsApp dispatch */}
+                <div className="mb-4 bg-pearl-100/70 border-2 border-bronze-200/80 p-3.5 rounded-2xl flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 dark:bg-espresso-950 dark:border-espresso-700">
+                  <label className="text-xs text-espresso-900 dark:text-espresso-300 font-bold">
+                    📲 Send to Real WhatsApp Number:
+                  </label>
+                  <input
+                    type="tel"
+                    value={recipientPhone}
+                    onChange={(e) => setRecipientPhone(e.target.value)}
+                    placeholder="+91 98450 12345"
+                    className="bg-white border-2 border-bronze-300/80 rounded-xl px-3.5 py-1.5 text-xs text-espresso-950 placeholder-espresso-400 focus:outline-none focus:border-amber-600 font-mono font-bold w-full sm:w-56 dark:bg-espresso-900 dark:border-espresso-700 dark:text-white"
+                  />
+                </div>
+
+                <div className="flex items-center justify-end gap-3 pt-2">
+                  <button
+                    onClick={() => setPendingQuote(null)}
+                    className="px-4 py-2 text-xs font-bold text-espresso-700 hover:text-espresso-950 rounded-xl transition cursor-pointer dark:text-espresso-400 dark:hover:text-white"
+                  >
+                    Cancel
+                  </button>
+                  <button
+                    onClick={handleConfirmQuote}
+                    className="bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 text-white font-bold text-xs sm:text-sm px-5 py-2.5 rounded-xl shadow-lg shadow-emerald-600/30 flex items-center gap-2 transition cursor-pointer"
+                  >
+                    <Send className="w-4 h-4" /> 🟢 Send to {pendingQuote.customerName.split(" ")[0]} via WhatsApp
+                  </button>
+                </div>
+              </div>
+            )}
+
+            {/* Live Orders Feed */}
+            <div className="glass-panel p-5 sm:p-6 rounded-3xl">
+              <h3 className="font-extrabold text-espresso-950 dark:text-white text-sm mb-4.5 flex items-center justify-between">
+                <span className="tracking-tight">Recent Orders & Quotes</span>
+                <span className="text-xs text-espresso-600 dark:text-espresso-400 font-mono font-bold">{orders.length} transactions</span>
+              </h3>
+
+              <div className="space-y-3">
+                {orders.map((order) => (
+                  <div
+                    key={order.id}
+                    className="bg-pearl-50/70 hover:bg-white border-2 border-bronze-200/80 p-4 rounded-2xl flex items-center justify-between hover:border-bronze-300 transition-all shadow-sm dark:bg-espresso-950/80 dark:hover:bg-espresso-900/90 dark:border-espresso-700 dark:hover:border-bronze-600/40"
+                  >
+                    <div className="space-y-1">
+                      <div className="flex items-center gap-2">
+                        <span className="font-extrabold text-sm text-espresso-950 dark:text-white">{order.customerName}</span>
+                        <span className="text-[10px] bg-bronze-100/80 text-cognac-950 border border-bronze-300 px-2 py-0.5 rounded font-mono font-bold dark:bg-espresso-850 dark:text-bronze-300 dark:border-espresso-700">
+                          {order.orderNumber}
+                        </span>
+                        <span
+                          className={`text-[10px] px-2 py-0.5 rounded font-bold ${
+                            order.channel === "INBOUND_CALL"
+                              ? "bg-purple-100 text-purple-950 border border-purple-300 dark:bg-purple-950/60 dark:text-purple-300 dark:border-purple-800/60"
+                              : "bg-emerald-100 text-emerald-950 border border-emerald-300 dark:bg-emerald-950/60 dark:text-emerald-300 dark:border-emerald-800/60"
+                          }`}
+                        >
+                          {order.channel === "INBOUND_CALL" ? "📞 Call Closer" : "💬 WhatsApp Voice"}
+                        </span>
+                      </div>
+                      <p className="text-xs text-espresso-700 dark:text-espresso-400 font-semibold">
+                        {order.items.map((i) => `${i.quantity}x ${i.productName}`).join(", ")}
+                      </p>
+                    </div>
+
+                    <div className="flex items-center gap-3">
+                      <div className="text-right">
+                        <p className="font-extrabold text-sm text-amber-800 dark:text-bronze-400 font-mono">
+                          ₹{order.totalAmount.toFixed(0)}
+                        </p>
+                        <p className="text-[10px] text-espresso-600 dark:text-espresso-400 font-medium">{order.timestamp}</p>
+                      </div>
+                      <button
+                        onClick={() => handleDownloadPdf(order)}
+                        title="Download GST Estimate PDF"
+                        className="p-2 bg-white hover:bg-pearl-100 text-espresso-950 border-2 border-bronze-200/80 rounded-xl transition cursor-pointer shadow-sm dark:bg-espresso-900 dark:hover:bg-espresso-850 dark:text-bronze-300 dark:border-espresso-700"
+                      >
+                        <Download className="w-4 h-4" />
+                      </button>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </div>
+          </div>
+
+          {/* Right Column: Protected Margins & Catalog */}
+          <div className="glass-panel p-5 sm:p-6 rounded-3xl h-fit">
+            <h3 className="font-extrabold text-espresso-950 dark:text-white text-sm mb-2 flex items-center gap-2">
+              <PackageCheck className="w-4 h-4 text-cognac-700 dark:text-bronze-400" /> Live Inventory & Margins
+            </h3>
+            <p className="text-xs text-espresso-700 dark:text-espresso-300 mb-4 font-semibold">Real-time cost vs protected floor price.</p>
+
+            <div className="space-y-3">
+              {products.map((p) => (
+                <div key={p.id} className="p-3.5 bg-pearl-50/70 hover:bg-white rounded-2xl border-2 border-bronze-200/80 text-xs space-y-1.5 shadow-sm transition dark:bg-espresso-950/80 dark:hover:bg-espresso-900/90 dark:border-espresso-700">
+                  <div className="flex justify-between font-extrabold">
+                    <span className="text-espresso-950 dark:text-white truncate max-w-[170px]">{p.name}</span>
+                    <span className={p.stock <= 2 ? "text-rose-700 dark:text-rose-400 font-extrabold" : "text-espresso-800 dark:text-espresso-300"}>
+                      {p.stock} left
+                    </span>
+                  </div>
+                  <div className="flex justify-between text-[11px] font-mono font-bold">
+                    <span className="text-espresso-700 dark:text-espresso-400">Cost: ₹{p.wholesaleCost}</span>
+                    <span className="text-espresso-900 dark:text-espresso-200">Target: ₹{p.targetPrice}</span>
+                    <span className="text-amber-800 dark:text-bronze-400">Floor: ₹{p.floorPrice}</span>
+                  </div>
+                </div>
+              ))}
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* TAB 2: INBOUND TELEPHONY CALL CLOSER SIMULATOR */}
+      {activeTab === "CALL_SIMULATOR" && (
+        <div className="max-w-2xl mx-auto w-full glass-panel p-6 sm:p-8 rounded-3xl shadow-2xl">
+          <div className="text-center mb-6">
+            <div className="w-14 h-14 rounded-2xl bg-gradient-to-tr from-amber-700 via-orange-600 to-amber-500 mx-auto flex items-center justify-center shadow-lg shadow-orange-700/30 mb-3.5 p-[1px]">
+              <div className="w-full h-full bg-pearl-50 dark:bg-espresso-950 rounded-[15px] flex items-center justify-center">
+                <PhoneCall className="w-7 h-7 text-cognac-700 dark:text-bronze-400" />
+              </div>
+            </div>
+            <h2 className="text-lg font-extrabold text-espresso-950 dark:text-white tracking-tight">24/7 Cloud Inbound Call Closer</h2>
+            <p className="text-xs text-espresso-700 dark:text-espresso-300 max-w-md mx-auto mt-1 leading-relaxed font-semibold">
+              Demonstrates how the AI answers customer calls in the cloud while the shopkeeper's phone stays locked in their pocket.
+            </p>
+          </div>
+
+          <div className="mb-6">
+            <label className="text-xs font-bold text-espresso-800 dark:text-espresso-400 block mb-2.5 uppercase tracking-wider font-mono">
+              Select Incoming Call Scenario to Test:
+            </label>
+            <div className="grid grid-cols-2 gap-2.5 text-xs">
+              <button
+                onClick={() => setCallScenario("NEW_ORDER")}
+                className={`p-3.5 rounded-2xl border-2 text-left transition cursor-pointer ${
+                  callScenario === "NEW_ORDER"
+                    ? "bg-amber-100/80 border-amber-600 text-cognac-950 font-extrabold shadow-sm dark:bg-cognac-950/80 dark:border-bronze-500 dark:text-white"
+                    : "bg-white border-bronze-200/80 text-espresso-800 hover:border-bronze-300 font-semibold shadow-sm dark:bg-espresso-950 dark:border-espresso-700 dark:text-espresso-400"
+                }`}
+              >
+                🏗️ <strong>Customer Order</strong>
+                <p className="text-[11px] text-espresso-600 dark:text-espresso-400 mt-1 font-medium">Quotes rate for Cement & Wire</p>
+              </button>
+
+              <button
+                onClick={() => setCallScenario("OUT_OF_STOCK")}
+                className={`p-3.5 rounded-2xl border-2 text-left transition cursor-pointer ${
+                  callScenario === "OUT_OF_STOCK"
+                    ? "bg-amber-100/80 border-amber-600 text-cognac-950 font-extrabold shadow-sm dark:bg-cognac-950/80 dark:border-bronze-500 dark:text-white"
+                    : "bg-white border-bronze-200/80 text-espresso-800 hover:border-bronze-300 font-semibold shadow-sm dark:bg-espresso-950 dark:border-espresso-700 dark:text-espresso-400"
+                }`}
+              >
+                🔄 <strong>Substitute Upsell</strong>
+                <p className="text-[11px] text-espresso-600 dark:text-espresso-400 mt-1 font-medium">Finolex low &rarr; Pitches Polycab</p>
+              </button>
+
+              <button
+                onClick={() => setCallScenario("SPAM")}
+                className={`p-3.5 rounded-2xl border-2 text-left transition cursor-pointer ${
+                  callScenario === "SPAM"
+                    ? "bg-amber-100/80 border-amber-600 text-cognac-950 font-extrabold shadow-sm dark:bg-cognac-950/80 dark:border-bronze-500 dark:text-white"
+                    : "bg-white border-bronze-200/80 text-espresso-800 hover:border-bronze-300 font-semibold shadow-sm dark:bg-espresso-950 dark:border-espresso-700 dark:text-espresso-400"
+                }`}
+              >
+                🛡️ <strong>Bank Loan Spam</strong>
+                <p className="text-[11px] text-espresso-600 dark:text-espresso-400 mt-1 font-medium">AI politely auto-hangs up</p>
+              </button>
+
+              <button
+                onClick={() => setCallScenario("DELIVERY")}
+                className={`p-3.5 rounded-2xl border-2 text-left transition cursor-pointer ${
+                  callScenario === "DELIVERY"
+                    ? "bg-amber-100/80 border-amber-600 text-cognac-950 font-extrabold shadow-sm dark:bg-cognac-950/80 dark:border-bronze-500 dark:text-white"
+                    : "bg-white border-bronze-200/80 text-espresso-800 hover:border-bronze-300 font-semibold shadow-sm dark:bg-espresso-950 dark:border-espresso-700 dark:text-espresso-400"
+                }`}
+              >
+                🚚 <strong>Delivery Driver</strong>
+                <p className="text-[11px] text-espresso-600 dark:text-espresso-400 mt-1 font-medium">Alerts owner truck arrived</p>
+              </button>
+            </div>
+          </div>
+
+          <div className="flex justify-center mb-6">
+            <button
+              disabled={callStatus === "RINGING"}
+              onClick={handleStartCallSimulation}
+              className="bg-gradient-to-r from-amber-700 via-orange-600 to-amber-600 hover:from-amber-600 hover:to-orange-500 text-white font-bold text-sm px-8 py-3 rounded-2xl shadow-xl shadow-orange-700/25 flex items-center gap-3 transition disabled:opacity-50 cursor-pointer"
+            >
+              <PhoneIncoming className={`w-5 h-5 ${callStatus === "RINGING" ? "animate-bounce" : ""}`} />
+              {callStatus === "RINGING" ? "Incoming Call Ringing..." : "Simulate Incoming Phone Call"}
+            </button>
+          </div>
+
+          {callLogs.length > 0 && (
+            <div className="bg-pearl-50/70 border-2 border-bronze-200/80 rounded-2xl p-4 space-y-3 dark:bg-espresso-950 dark:border-espresso-700">
+              <span className="text-[11px] font-extrabold uppercase text-espresso-700 dark:text-espresso-400 tracking-wider font-mono">
+                Live Sub-500ms Audio Transcript
+              </span>
+              {callLogs.map((log, idx) => (
+                <div
+                  key={idx}
+                  className={`p-3 rounded-xl text-xs flex gap-2.5 leading-relaxed ${
+                    log.sender === "caller"
+                      ? "bg-white text-espresso-950 border-2 border-bronze-200/80 dark:bg-espresso-900 dark:text-pearl-100 dark:border-espresso-700"
+                      : "bg-amber-100/70 text-cognac-950 border-2 border-bronze-300 dark:bg-cognac-950/70 dark:text-bronze-200 dark:border-bronze-700/50"
+                  }`}
+                >
+                  <span className="font-extrabold text-[10px] uppercase shrink-0 pt-0.5">
+                    {log.sender === "caller" ? "👤 Caller:" : "🤖 Flow Pulse AI:"}
+                  </span>
+                  <span className="font-semibold">{log.text}</span>
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
+      )}
+
+      {/* TAB 3: PROACTIVE SHOP PA (PERSONAL ASSISTANT) */}
+      {activeTab === "SHOP_PA" && (
+        <div className="max-w-3xl mx-auto w-full space-y-4">
+          <div className="glass-panel p-5 sm:p-6 rounded-3xl">
+            <h2 className="text-base font-extrabold text-espresso-950 dark:text-white mb-1 flex items-center gap-2">
+              <BellRing className="w-5 h-5 text-cognac-700 dark:text-bronze-400" /> Proactive Shop PA Alerts
+            </h2>
+            <p className="text-xs text-espresso-700 dark:text-espresso-300 font-semibold">
+              The AI monitors store signals in the background and proactively taps the shopkeeper on the shoulder.
+            </p>
+          </div>
+
+          <div className="space-y-3">
+            {alerts.map((alert) => (
+              <div
+                key={alert.id}
+                className="glass-panel p-4.5 rounded-2xl flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4 hover:border-bronze-300 dark:hover:border-espresso-600 transition-all shadow-sm"
+              >
+                <div className="space-y-1">
+                  <div className="flex items-center gap-2">
+                    <span
+                      className={`text-[10px] font-extrabold px-2 py-0.5 rounded uppercase font-mono ${
+                        alert.severity === "URGENT"
+                          ? "bg-rose-100 text-rose-950 border border-rose-300 dark:bg-rose-950 dark:text-rose-300 dark:border-rose-800"
+                          : alert.severity === "WARNING"
+                          ? "bg-amber-100 text-amber-950 border border-amber-300 dark:bg-amber-950 dark:text-amber-300 dark:border-amber-800"
+                          : "bg-orange-100 text-cognac-950 border border-orange-300 dark:bg-cognac-950 dark:text-bronze-300 dark:border-cognac-800"
+                      }`}
+                    >
+                      {alert.type.replace("_", " ")}
+                    </span>
+                    <span className="font-extrabold text-sm text-espresso-950 dark:text-white">{alert.title}</span>
+                  </div>
+                  <p className="text-xs text-espresso-700 dark:text-espresso-300 leading-relaxed font-semibold">{alert.message}</p>
+                </div>
+
+                <button
+                  onClick={() => {
+                    showToast(`✅ Executed: ${alert.actionText}`);
+                    speakText(alert.actionText);
+                  }}
+                  className="shrink-0 bg-gradient-to-r from-amber-700 via-orange-600 to-amber-600 hover:from-amber-600 hover:to-orange-500 text-white font-bold text-xs px-4 py-2 rounded-xl transition shadow-md shadow-orange-700/20 cursor-pointer"
+                >
+                  {alert.actionText}
+                </button>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
+
+      {/* TAB 4: 1-SHOT PAPER BILL OCR */}
+      {activeTab === "BILL_SCANNER" && (
+        <div className="max-w-2xl mx-auto w-full glass-panel p-6 sm:p-8 rounded-3xl shadow-xl">
+          <div className="text-center mb-6">
+            <div className="w-14 h-14 rounded-2xl bg-gradient-to-tr from-amber-700 via-orange-600 to-amber-500 mx-auto flex items-center justify-center shadow-lg shadow-orange-700/30 mb-3.5 p-[1px]">
+              <div className="w-full h-full bg-pearl-50 dark:bg-espresso-950 rounded-[15px] flex items-center justify-center">
+                <Camera className="w-7 h-7 text-cognac-700 dark:text-bronze-400" />
+              </div>
+            </div>
+            <h2 className="text-lg font-extrabold text-espresso-950 dark:text-white tracking-tight">1-Shot Distributor Bill OCR</h2>
+            <p className="text-xs text-espresso-700 dark:text-espresso-300 max-w-md mx-auto mt-1 leading-relaxed font-semibold">
+              Solves the cold-start problem. Snap one photo of a paper supplier bill to extract items, quantities, and auto-adjust retail prices for price surges.
+            </p>
+          </div>
+
+          <div className="flex justify-center mb-6">
+            <button
+              disabled={isScanning}
+              onClick={handleScanBill}
+              className="bg-gradient-to-r from-amber-700 via-orange-600 to-amber-600 hover:from-amber-600 hover:to-orange-500 text-white font-bold text-sm px-7 py-3 rounded-2xl shadow-xl shadow-orange-700/30 flex items-center gap-2 transition disabled:opacity-50 cursor-pointer"
+            >
+              {isScanning ? <RefreshCw className="w-5 h-5 animate-spin" /> : <Camera className="w-5 h-5" />}
+              {isScanning ? "Scanning Paper Bill with Gemini Vision..." : "Simulate Snap Photo of Supplier Bill"}
+            </button>
+          </div>
+
+          {scannedResult && (
+            <div className="bg-pearl-50/70 border-2 border-bronze-200/80 rounded-2xl p-4.5 space-y-4 animate-in fade-in dark:bg-espresso-950 dark:border-espresso-700">
+              <div className="flex justify-between items-center text-xs pb-2 border-b border-bronze-200/80 dark:border-espresso-700">
+                <span className="font-extrabold text-espresso-950 dark:text-white">Supplier: {scannedResult.supplierName}</span>
+                <span className="text-espresso-700 dark:text-espresso-400 font-mono font-bold">{scannedResult.invoiceDate}</span>
+              </div>
+
+              <div className="space-y-3">
+                {scannedResult.extractedItems.map((item: any, i: number) => (
+                  <div key={i} className="p-3.5 bg-white rounded-xl border-2 border-bronze-200/80 text-xs space-y-1.5 shadow-sm dark:bg-espresso-900/50 dark:border-espresso-700">
+                    <div className="flex justify-between font-extrabold text-espresso-950 dark:text-white">
+                      <span>{item.name}</span>
+                      <span className="font-mono font-bold">Qty: {item.quantityReceived}</span>
+                    </div>
+
+                    <div className="flex justify-between text-espresso-700 text-[11px] font-mono font-bold dark:text-espresso-400">
+                      <span>Old Cost: ₹{item.previousCost}</span>
+                      <span className={item.priceSurgeDetected ? "text-rose-700 dark:text-rose-400 font-extrabold" : "text-emerald-700 dark:text-emerald-400 font-extrabold"}>
+                        New Cost: ₹{item.newWholesaleCost} {item.priceSurgeDetected ? "(+₹15 Surge!)" : ""}
+                      </span>
+                    </div>
+
+                    {item.priceSurgeDetected && (
+                      <div className="pt-2 border-t border-bronze-200/80 text-[11px] text-amber-900 flex justify-between items-center font-bold dark:border-espresso-700 dark:text-bronze-300">
+                        <span>New Target Selling Price: <strong>₹{item.suggestedNewTargetPrice}</strong></span>
+                        <span className="bg-amber-100 text-cognac-950 border border-bronze-400 px-2 py-0.5 rounded font-mono font-extrabold dark:bg-cognac-950/80 dark:text-bronze-300 dark:border-bronze-600/50">
+                          Margin Protected: 12%
+                        </span>
+                      </div>
+                    )}
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
+        </div>
+      )}
+
+      {/* QUICK BUSINESS ONBOARDING & JUDGE DEMO MODAL */}
+      {showOnboardingModal && (
+        <div className="fixed inset-0 z-50 bg-black/75 backdrop-blur-md flex items-center justify-center p-4 overflow-y-auto animate-in fade-in duration-200">
+          <div className="glass-panel max-w-xl w-full rounded-3xl p-6 sm:p-8 border-2 border-bronze-400/80 shadow-2xl relative my-auto">
+            {/* Close Button */}
+            <button
+              onClick={() => setShowOnboardingModal(false)}
+              className="absolute top-5 right-5 text-espresso-500 hover:text-espresso-950 dark:text-espresso-400 dark:hover:text-white p-1 rounded-xl cursor-pointer transition"
+            >
+              <X className="w-5 h-5" />
+            </button>
+
+            {/* Header */}
+            <div className="flex items-center gap-3.5 mb-5">
+              <div className="w-12 h-12 rounded-2xl bg-gradient-to-tr from-amber-700 via-orange-600 to-amber-500 p-[1.5px] shadow-lg shadow-orange-700/25">
+                <div className="w-full h-full bg-pearl-50 dark:bg-espresso-950 rounded-[14px] flex items-center justify-center overflow-hidden">
+                  <img src="/icon.svg" alt="Flow Pulse" className="w-8 h-8 object-contain" />
+                </div>
+              </div>
+              <div>
+                <h3 className="text-lg font-extrabold text-espresso-950 dark:text-white tracking-tight flex items-center gap-2">
+                  Store Setup & Onboarding
+                  <Sparkles className="w-4 h-4 text-amber-600 inline" />
+                </h3>
+                <p className="text-xs text-espresso-700 dark:text-espresso-300 font-medium">
+                  Autonomous Voice-to-Action Commerce OS for Indian Retail
+                </p>
+              </div>
+            </div>
+
+            {/* Hackathon Judge 1-Click Fast Pass Banner */}
+            <div className="mb-6 p-4 rounded-2xl bg-gradient-to-r from-amber-100/60 via-orange-100/50 to-amber-50/60 border-2 border-bronze-300 dark:from-cognac-950/40 dark:via-espresso-900/60 dark:to-bronze-950/40 dark:border-bronze-700/50 shadow-sm">
+              <div className="flex items-center justify-between gap-3 flex-wrap sm:flex-nowrap">
+                <div>
+                  <div className="flex items-center gap-1.5 text-xs font-extrabold text-cognac-950 dark:text-bronze-300 uppercase tracking-wider font-mono">
+                    <Zap className="w-3.5 h-3.5 text-amber-600" /> Hackathon Judge Fast-Pass
+                  </div>
+                  <p className="text-xs text-espresso-800 dark:text-espresso-300 mt-0.5 leading-snug">
+                    Skip setup and immediately test with <strong>Sharma Hardware</strong> demo store, live cloud telephony, and Wispr voice.
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={handleJudgeDemoBypass}
+                  className="shrink-0 bg-gradient-to-r from-amber-600 to-orange-600 hover:from-amber-500 hover:to-orange-500 text-white font-extrabold text-xs px-4 py-2.5 rounded-xl shadow-md transition cursor-pointer flex items-center gap-1.5"
+                >
+                  Launch Demo ⚡
+                </button>
+              </div>
+            </div>
+
+            <div className="relative flex items-center justify-center mb-5">
+              <span className="w-full border-t border-bronze-200 dark:border-espresso-700"></span>
+              <span className="bg-white dark:bg-espresso-900 px-3 text-[10px] font-bold text-espresso-600 dark:text-espresso-400 uppercase tracking-widest absolute">
+                Or Configure Your Store (10 Seconds)
+              </span>
+            </div>
+
+            {/* 10-Second Store Setup Form */}
+            <form
+              onSubmit={(e) => {
+                e.preventDefault();
+                handleSaveProfile(profileDraft);
+              }}
+              className="space-y-4"
+            >
+              <div>
+                <label className="text-xs font-bold text-espresso-800 dark:text-espresso-300 flex items-center gap-1.5 mb-1.5">
+                  <Building2 className="w-3.5 h-3.5 text-cognac-700 dark:text-bronze-400" /> Store / Dukaan Name:
+                </label>
+                <input
+                  type="text"
+                  required
+                  value={profileDraft.shopName}
+                  onChange={(e) => setProfileDraft({ ...profileDraft, shopName: e.target.value })}
+                  placeholder="e.g. Kamath Hardware & Tools"
+                  className="w-full bg-pearl-50 dark:bg-espresso-950 border-2 border-bronze-300/80 dark:border-espresso-700 rounded-xl px-3.5 py-2 text-xs font-bold text-espresso-950 dark:text-white focus:outline-none focus:border-cognac-600"
+                />
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+                <div>
+                  <label className="text-xs font-bold text-espresso-800 dark:text-espresso-300 flex items-center gap-1.5 mb-1.5">
+                    <User className="w-3.5 h-3.5 text-cognac-700 dark:text-bronze-400" /> Owner / Counter Name:
+                  </label>
+                  <input
+                    type="text"
+                    required
+                    value={profileDraft.ownerName}
+                    onChange={(e) => setProfileDraft({ ...profileDraft, ownerName: e.target.value })}
+                    placeholder="e.g. Srinivas Kamath"
+                    className="w-full bg-pearl-50 dark:bg-espresso-950 border-2 border-bronze-300/80 dark:border-espresso-700 rounded-xl px-3.5 py-2 text-xs font-semibold text-espresso-950 dark:text-white focus:outline-none focus:border-cognac-600"
+                  />
+                </div>
+
+                <div>
+                  <label className="text-xs font-bold text-espresso-800 dark:text-espresso-300 flex items-center gap-1.5 mb-1.5">
+                    📲 Counter WhatsApp Phone:
+                  </label>
+                  <input
+                    type="tel"
+                    required
+                    value={profileDraft.phone}
+                    onChange={(e) => setProfileDraft({ ...profileDraft, phone: e.target.value })}
+                    placeholder="+91 98450 12345"
+                    className="w-full bg-pearl-50 dark:bg-espresso-950 border-2 border-bronze-300/80 dark:border-espresso-700 rounded-xl px-3.5 py-2 text-xs font-mono font-bold text-espresso-950 dark:text-white focus:outline-none focus:border-cognac-600"
+                  />
+                </div>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+                <div>
+                  <label className="text-xs font-bold text-espresso-800 dark:text-espresso-300 block mb-1.5">
+                    Store Category:
+                  </label>
+                  <select
+                    value={profileDraft.category}
+                    onChange={(e) => setProfileDraft({ ...profileDraft, category: e.target.value })}
+                    className="w-full bg-pearl-50 dark:bg-espresso-950 border-2 border-bronze-300/80 dark:border-espresso-700 rounded-xl px-3.5 py-2 text-xs font-semibold text-espresso-950 dark:text-white focus:outline-none focus:border-cognac-600 cursor-pointer"
+                  >
+                    <option value="Hardware & Building Materials">Hardware & Building Materials</option>
+                    <option value="Electricals & Electronics">Electricals & Electronics</option>
+                    <option value="Paints & Sanitaryware">Paints & Sanitaryware</option>
+                    <option value="Kirana & Provision Store">Kirana & Provision Store</option>
+                    <option value="Tea Shop & Canteen">Tea Shop & Canteen</option>
+                    <option value="Automobile Spare Parts">Automobile Spare Parts</option>
+                  </select>
+                </div>
+
+                <div>
+                  <label className="text-xs font-bold text-espresso-800 dark:text-espresso-300 flex items-center gap-1.5 mb-1.5">
+                    <Languages className="w-3.5 h-3.5 text-cognac-700 dark:text-bronze-400" /> Voice Dialect:
+                  </label>
+                  <select
+                    value={profileDraft.language}
+                    onChange={(e) => setProfileDraft({ ...profileDraft, language: e.target.value })}
+                    className="w-full bg-pearl-50 dark:bg-espresso-950 border-2 border-bronze-300/80 dark:border-espresso-700 rounded-xl px-3.5 py-2 text-xs font-semibold text-espresso-950 dark:text-white focus:outline-none focus:border-cognac-600 cursor-pointer"
+                  >
+                    <option value="Hinglish (Hindi + English)">Hinglish (Hindi + English)</option>
+                    <option value="Hindi (शर्मा जी)">Hindi (हिन्दी)</option>
+                    <option value="Kannada + English">Kannada + English (ಕನ್ನಡ)</option>
+                    <option value="Tamil + English">Tamil + English (தமிழ்)</option>
+                    <option value="Telugu + English">Telugu + English (తెలుగు)</option>
+                    <option value="Indian English">Indian English</option>
+                  </select>
+                </div>
+              </div>
+
+              <div className="flex items-center justify-end gap-3 pt-3">
+                <button
+                  type="button"
+                  onClick={() => setShowOnboardingModal(false)}
+                  className="px-4 py-2.5 text-xs font-bold text-espresso-600 dark:text-espresso-400 hover:text-espresso-950 dark:hover:text-white rounded-xl transition cursor-pointer"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  className="bg-gradient-to-r from-amber-700 via-orange-600 to-amber-600 hover:from-amber-600 hover:to-orange-500 text-white font-bold text-xs sm:text-sm px-6 py-2.5 rounded-xl shadow-lg shadow-orange-700/25 flex items-center gap-2 transition cursor-pointer"
+                >
+                  <Store className="w-4 h-4" /> Save & Launch Counter 🏪
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+    </main>
+  );
+}
