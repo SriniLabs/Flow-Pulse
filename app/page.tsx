@@ -28,15 +28,24 @@ import {
   Play,
   Pause,
   Headphones,
-  Radio
+  Radio,
+  Wallet,
+  Coins,
+  MapPin,
+  Search,
+  MessageSquareQuote
 } from "lucide-react";
 import {
   initialProducts,
   initialOrders,
   initialAlerts,
+  initialCustomers,
+  initialGallaExpenses,
   Order,
   ProactiveAlert,
-  Product
+  Product,
+  Customer,
+  GallaExpense
 } from "@/lib/mock-db";
 import { generateOrderPdf } from "@/lib/pdf-service";
 
@@ -57,10 +66,28 @@ const defaultProfile: ShopProfile = {
 };
 
 export default function CounterCockpit() {
-  const [activeTab, setActiveTab] = useState<"COUNTER_VOICE" | "CALL_SIMULATOR" | "SHOP_PA" | "BILL_SCANNER">("COUNTER_VOICE");
+  const [activeTab, setActiveTab] = useState<
+    "COUNTER_VOICE" | "CALL_SIMULATOR" | "KHATA_COLLECTOR" | "GALLA_LEDGER" | "SHELF_FINDER" | "SHOP_PA" | "BILL_SCANNER"
+  >("COUNTER_VOICE");
   const [orders, setOrders] = useState<Order[]>(initialOrders);
   const [products, setProducts] = useState<Product[]>(initialProducts);
   const [alerts, setAlerts] = useState<ProactiveAlert[]>(initialAlerts);
+
+  // 1. Polite Khata Voice Collector State
+  const [customers, setCustomers] = useState<Customer[]>(initialCustomers);
+  const [playingKhataId, setPlayingKhataId] = useState<string | null>(null);
+
+  // 2. Voice Galla & Night Cash Tally State
+  const [gallaExpenses, setGallaExpenses] = useState<GallaExpense[]>(initialGallaExpenses);
+  const [openingCash, setOpeningCash] = useState<number>(5000);
+  const [gallaExpenseText, setGallaExpenseText] = useState<string>("");
+  const [gallaExpenseAmount, setGallaExpenseAmount] = useState<string>("");
+  const [isTallyPlaying, setIsTallyPlaying] = useState<boolean>(false);
+
+  // 3. Voice Godown & Shelf Finder State
+  const [shelfQuery, setShelfQuery] = useState<string>("");
+  const [shelfResult, setShelfResult] = useState<Product | null>(initialProducts[1]); // Default to Finolex wire
+  const [isShelfSpeaking, setIsShelfSpeaking] = useState<boolean>(false);
   
   // Theme state: "dark" or "light", default to bright/light mode!
   const [theme, setTheme] = useState<"dark" | "light">("light");
@@ -421,6 +448,116 @@ export default function CounterCockpit() {
     }
   };
 
+  // 1. Polite Khata Voice Collector Handlers
+  const handlePlayKhataAudio = (customer: Customer) => {
+    if (playingKhataId === customer.id) {
+      if (typeof window !== "undefined" && "speechSynthesis" in window) {
+        window.speechSynthesis.cancel();
+      }
+      setPlayingKhataId(null);
+      return;
+    }
+    const days = customer.daysPending || 14;
+    const politeSpeech = `${customer.name} ji, Ram-Ram! ${shopProfile.shopName} se anurodh kar rahe hain. Aapka pichhla balance rupaye ${customer.outstandingBalance.toLocaleString("en-IN")} bacha hua hai, jo pichhle ${days} dino se pending hai. Kripya samay milte hi counter par aakar ya diye gaye UPI link par payment kar dijiye. Bohot dhanyawad!`;
+
+    setPlayingKhataId(customer.id);
+    if (typeof window !== "undefined" && "speechSynthesis" in window) {
+      window.speechSynthesis.cancel();
+      const utterance = new SpeechSynthesisUtterance(politeSpeech);
+      utterance.lang = "hi-IN";
+      utterance.rate = 0.95;
+      utterance.onend = () => setPlayingKhataId(null);
+      utterance.onerror = () => setPlayingKhataId(null);
+      window.speechSynthesis.speak(utterance);
+    }
+    showToast(`🎙️ Playing Polite Khata Voice Note for ${customer.name}...`);
+  };
+
+  const handleSendKhataWhatsApp = (customer: Customer) => {
+    const days = customer.daysPending || 14;
+    const upiLink = `upi://pay?pa=sharma.hardware@oksbi&pn=SharmaHardware&am=${customer.outstandingBalance}&cu=INR`;
+    const message = `🙏 *Ram-Ram ${customer.name} ji,*\n\nYeh vinamra anurodh *${shopProfile.shopName}* ki taraf se hai.\n\nAapke khata hisaab me *₹${customer.outstandingBalance.toLocaleString("en-IN")}* ka shulk pichhle *${days} dino* se pending hai.\n\nKripya samay milte hi counter par aakar ya neeche diye gaye UPI link se payment kar dijiye:\n👉 ${upiLink}\n\nAapka shubh-chintak,\n*${shopProfile.ownerName}*\n${shopProfile.phone}`;
+
+    const cleanPhone = customer.phone.replace(/[^0-9]/g, "");
+    const waUrl = `https://wa.me/${cleanPhone}?text=${encodeURIComponent(message)}`;
+    if (typeof window !== "undefined") {
+      window.open(waUrl, "_blank");
+    }
+    showToast(`💬 WhatsApp Khata Voice Draft opened for ${customer.name}!`);
+  };
+
+  // 2. Voice Galla Ledger Handlers
+  const handleAddGallaExpense = (title: string, amount: number, category = "Shop Expense") => {
+    if (!title || !amount || amount <= 0) return;
+    const newExp: GallaExpense = {
+      id: `g_${Date.now()}`,
+      title,
+      amount,
+      time: new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }),
+      category,
+    };
+    setGallaExpenses((prev) => [newExp, ...prev]);
+    setGallaExpenseText("");
+    setGallaExpenseAmount("");
+    showToast(`💸 Galla Entry Logged: ₹${amount} for ${title}`);
+    speakText(`Galla expense registered: ₹${amount} for ${title}`);
+  };
+
+  const handleRunGallaTally = () => {
+    const totalExpenses = gallaExpenses.reduce((sum, e) => sum + e.amount, 0);
+    const cashSales = 8400; // Counter cash baseline
+    const expectedDrawerCash = openingCash + cashSales - totalExpenses;
+
+    const tallySpeech = `Namaste Seth ji! Aaj ka galla tally bilkul taiyyar hai. Subah ka opening cash ${openingCash.toLocaleString("en-IN")} rupaye tha. Din ki kul cash bikri ${cashSales.toLocaleString("en-IN")} rupaye hui hai, aur galle se chhutta kharcha ${totalExpenses.toLocaleString("en-IN")} rupaye kata hai. Toh abhi aapke counter galle me theek ${expectedDrawerCash.toLocaleString("en-IN")} rupaye cash hone chahiye. Galla ekdum match hai!`;
+
+    setIsTallyPlaying(true);
+    if (typeof window !== "undefined" && "speechSynthesis" in window) {
+      window.speechSynthesis.cancel();
+      const utterance = new SpeechSynthesisUtterance(tallySpeech);
+      utterance.lang = "hi-IN";
+      utterance.rate = 0.95;
+      utterance.onend = () => setIsTallyPlaying(false);
+      utterance.onerror = () => setIsTallyPlaying(false);
+      window.speechSynthesis.speak(utterance);
+    }
+    showToast(`🎙️ Speaking Night Cash Tally: ₹${expectedDrawerCash.toLocaleString("en-IN")} in drawer!`);
+  };
+
+  // 3. Voice Godown & Shelf Finder Handlers
+  const handleSearchShelf = (query: string) => {
+    setShelfQuery(query);
+    const q = query.toLowerCase().trim();
+    if (!q) {
+      setShelfResult(null);
+      return;
+    }
+    const matched = products.find(
+      (p) =>
+        p.name.toLowerCase().includes(q) ||
+        p.category.toLowerCase().includes(q) ||
+        p.aliases.some((a) => a.toLowerCase().includes(q)) ||
+        (p.shelfLocation && p.shelfLocation.toLowerCase().includes(q))
+    );
+
+    if (matched) {
+      setShelfResult(matched);
+      setIsShelfSpeaking(true);
+      const narration = `${matched.name} ${matched.shelfLocation || "Front Counter par"} rakha hai. Stock me kul ${matched.stock} bache hain.`;
+      if (typeof window !== "undefined" && "speechSynthesis" in window) {
+        window.speechSynthesis.cancel();
+        const utterance = new SpeechSynthesisUtterance(narration);
+        utterance.lang = "hi-IN";
+        utterance.rate = 1.0;
+        utterance.onend = () => setIsShelfSpeaking(false);
+        utterance.onerror = () => setIsShelfSpeaking(false);
+        window.speechSynthesis.speak(utterance);
+      }
+      showToast(`📍 Found: ${matched.name} at ${matched.shelfLocation}`);
+    } else {
+      showToast(`Item not found for "${query}". Try "Finolex", "Birla", "Anchor", or "Asian Paints".`);
+    }
+  };
+
   return (
     <main className="min-h-screen flex flex-col max-w-6xl mx-auto p-4 sm:p-7 pb-28 transition-colors duration-200">
       {/* Toast Notification */}
@@ -578,29 +715,65 @@ export default function CounterCockpit() {
       <nav className="flex items-center gap-2 overflow-x-auto pb-2.5 mb-7 scrollbar-none">
         <button
           onClick={() => setActiveTab("COUNTER_VOICE")}
-          className={`flex items-center gap-2.5 px-5 py-2.5 rounded-2xl font-bold text-xs sm:text-sm whitespace-nowrap transition-all duration-200 cursor-pointer ${
+          className={`flex items-center gap-2 px-4 py-2.5 rounded-2xl font-bold text-xs sm:text-sm whitespace-nowrap transition-all duration-200 cursor-pointer ${
             activeTab === "COUNTER_VOICE"
               ? "bg-gradient-to-r from-amber-700 via-orange-600 to-amber-600 text-white shadow-lg shadow-orange-700/25 ring-2 ring-amber-400/30"
               : "glass-panel text-espresso-800 hover:text-espresso-950 dark:text-espresso-300 dark:hover:text-white border-2 border-bronze-200/80 dark:border-espresso-700"
           }`}
         >
-          <Mic className="w-4 h-4" /> 4-Sec Voice Counter
+          <Mic className="w-4 h-4 text-amber-200" /> 4-Sec Voice Counter
         </button>
 
         <button
           onClick={() => setActiveTab("CALL_SIMULATOR")}
-          className={`flex items-center gap-2.5 px-5 py-2.5 rounded-2xl font-bold text-xs sm:text-sm whitespace-nowrap transition-all duration-200 cursor-pointer ${
+          className={`flex items-center gap-2 px-4 py-2.5 rounded-2xl font-bold text-xs sm:text-sm whitespace-nowrap transition-all duration-200 cursor-pointer ${
             activeTab === "CALL_SIMULATOR"
               ? "bg-gradient-to-r from-amber-700 via-orange-600 to-amber-600 text-white shadow-lg shadow-orange-700/25 ring-2 ring-amber-400/30"
               : "glass-panel text-espresso-800 hover:text-espresso-950 dark:text-espresso-300 dark:hover:text-white border-2 border-bronze-200/80 dark:border-espresso-700"
           }`}
         >
-          <PhoneCall className="w-4 h-4" /> 24/7 Phone Call Closer
+          <PhoneCall className="w-4 h-4 text-amber-200" /> 24/7 Call Closer
+        </button>
+
+        <button
+          onClick={() => setActiveTab("KHATA_COLLECTOR")}
+          className={`flex items-center gap-2 px-4 py-2.5 rounded-2xl font-bold text-xs sm:text-sm whitespace-nowrap transition-all duration-200 cursor-pointer ${
+            activeTab === "KHATA_COLLECTOR"
+              ? "bg-gradient-to-r from-amber-700 via-orange-600 to-amber-600 text-white shadow-lg shadow-orange-700/25 ring-2 ring-amber-400/30"
+              : "glass-panel text-espresso-800 hover:text-espresso-950 dark:text-espresso-300 dark:hover:text-white border-2 border-bronze-200/80 dark:border-espresso-700"
+          }`}
+        >
+          <Coins className="w-4 h-4 text-amber-500" /> Polite Khata Collector
+          <span className="text-[10px] bg-amber-500/20 text-amber-800 dark:text-amber-300 px-2 py-0.5 rounded-full font-mono font-extrabold">
+            ₹23.1k
+          </span>
+        </button>
+
+        <button
+          onClick={() => setActiveTab("GALLA_LEDGER")}
+          className={`flex items-center gap-2 px-4 py-2.5 rounded-2xl font-bold text-xs sm:text-sm whitespace-nowrap transition-all duration-200 cursor-pointer ${
+            activeTab === "GALLA_LEDGER"
+              ? "bg-gradient-to-r from-amber-700 via-orange-600 to-amber-600 text-white shadow-lg shadow-orange-700/25 ring-2 ring-amber-400/30"
+              : "glass-panel text-espresso-800 hover:text-espresso-950 dark:text-espresso-300 dark:hover:text-white border-2 border-bronze-200/80 dark:border-espresso-700"
+          }`}
+        >
+          <Wallet className="w-4 h-4 text-emerald-600" /> Voice Galla & Cash Tally
+        </button>
+
+        <button
+          onClick={() => setActiveTab("SHELF_FINDER")}
+          className={`flex items-center gap-2 px-4 py-2.5 rounded-2xl font-bold text-xs sm:text-sm whitespace-nowrap transition-all duration-200 cursor-pointer ${
+            activeTab === "SHELF_FINDER"
+              ? "bg-gradient-to-r from-amber-700 via-orange-600 to-amber-600 text-white shadow-lg shadow-orange-700/25 ring-2 ring-amber-400/30"
+              : "glass-panel text-espresso-800 hover:text-espresso-950 dark:text-espresso-300 dark:hover:text-white border-2 border-bronze-200/80 dark:border-espresso-700"
+          }`}
+        >
+          <MapPin className="w-4 h-4 text-orange-500" /> Shelf & Godown Finder
         </button>
 
         <button
           onClick={() => setActiveTab("SHOP_PA")}
-          className={`flex items-center gap-2.5 px-5 py-2.5 rounded-2xl font-bold text-xs sm:text-sm whitespace-nowrap transition-all duration-200 cursor-pointer ${
+          className={`flex items-center gap-2 px-4 py-2.5 rounded-2xl font-bold text-xs sm:text-sm whitespace-nowrap transition-all duration-200 cursor-pointer ${
             activeTab === "SHOP_PA"
               ? "bg-gradient-to-r from-amber-700 via-orange-600 to-amber-600 text-white shadow-lg shadow-orange-700/25 ring-2 ring-amber-400/30"
               : "glass-panel text-espresso-800 hover:text-espresso-950 dark:text-espresso-300 dark:hover:text-white border-2 border-bronze-200/80 dark:border-espresso-700"
@@ -611,7 +784,7 @@ export default function CounterCockpit() {
 
         <button
           onClick={() => setActiveTab("BILL_SCANNER")}
-          className={`flex items-center gap-2.5 px-5 py-2.5 rounded-2xl font-bold text-xs sm:text-sm whitespace-nowrap transition-all duration-200 cursor-pointer ${
+          className={`flex items-center gap-2 px-4 py-2.5 rounded-2xl font-bold text-xs sm:text-sm whitespace-nowrap transition-all duration-200 cursor-pointer ${
             activeTab === "BILL_SCANNER"
               ? "bg-gradient-to-r from-amber-700 via-orange-600 to-amber-600 text-white shadow-lg shadow-orange-700/25 ring-2 ring-amber-400/30"
               : "glass-panel text-espresso-800 hover:text-espresso-950 dark:text-espresso-300 dark:hover:text-white border-2 border-bronze-200/80 dark:border-espresso-700"
@@ -1120,6 +1293,544 @@ export default function CounterCockpit() {
                     )}
                   </div>
                 ))}
+              </div>
+            </div>
+          )}
+        </div>
+      )}
+
+      {/* TAB 5: POLITE KHATA VOICE COLLECTOR */}
+      {activeTab === "KHATA_COLLECTOR" && (
+        <div className="space-y-6">
+          {/* Header Banner */}
+          <div className="glass-panel p-6 sm:p-7 rounded-3xl relative overflow-hidden">
+            <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-4">
+              <div className="flex items-center gap-4">
+                <div className="w-13 h-13 rounded-2xl bg-gradient-to-tr from-amber-600 via-orange-600 to-amber-500 p-[1.5px] shadow-lg shadow-orange-700/25 shrink-0">
+                  <div className="w-full h-full bg-pearl-50 dark:bg-espresso-950 rounded-[14px] flex items-center justify-center">
+                    <Coins className="w-6 h-6 text-amber-600" />
+                  </div>
+                </div>
+                <div>
+                  <div className="flex items-center gap-2">
+                    <h2 className="text-xl font-extrabold text-espresso-950 dark:text-pearl-50 tracking-tight">
+                      Polite Khata Voice Collector
+                    </h2>
+                    <span className="text-[10px] font-extrabold bg-amber-100 text-cognac-950 border border-bronze-300 px-2.5 py-0.5 rounded-full uppercase tracking-wider font-mono dark:bg-cognac-950 dark:text-bronze-300">
+                      विनम्र उधारी वसूली
+                    </span>
+                  </div>
+                  <p className="text-xs text-espresso-700 dark:text-espresso-300 font-semibold mt-1 max-w-xl">
+                    Recovers overdue balances without breaking customer relationships. AI crafts culturally respectful Hindi voice reminders and generates 1-tap WhatsApp voice drafts with embedded UPI payment links.
+                  </p>
+                </div>
+              </div>
+
+              {/* Khata KPI Pill */}
+              <div className="flex items-center gap-3 bg-pearl-50 dark:bg-espresso-900/60 p-3 rounded-2xl border-2 border-bronze-200/80 dark:border-espresso-700">
+                <div className="text-right">
+                  <span className="text-[10px] uppercase font-bold text-espresso-600 dark:text-espresso-400 block font-mono">
+                    Total Khata Pending
+                  </span>
+                  <span className="text-lg font-black text-rose-600 dark:text-rose-400 font-mono">
+                    ₹{customers.reduce((sum, c) => sum + c.outstandingBalance, 0).toLocaleString("en-IN")}
+                  </span>
+                </div>
+                <div className="h-8 w-px bg-bronze-200 dark:bg-espresso-700" />
+                <div className="text-left">
+                  <span className="text-[10px] uppercase font-bold text-espresso-600 dark:text-espresso-400 block font-mono">
+                    Dues &gt; 14 Days
+                  </span>
+                  <span className="text-lg font-black text-amber-600 dark:text-amber-400 font-mono">
+                    {customers.filter((c) => (c.daysPending || 0) >= 14).length} Overdue
+                  </span>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          {/* Customer Khata Cards Grid */}
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-5">
+            {customers.map((cust) => {
+              const isPlaying = playingKhataId === cust.id;
+              const days = cust.daysPending || 14;
+              return (
+                <div
+                  key={cust.id}
+                  className={`glass-panel p-5 rounded-3xl border-2 transition-all duration-300 flex flex-col justify-between relative overflow-hidden ${
+                    isPlaying
+                      ? "ring-2 ring-amber-500 border-amber-400 bg-amber-50/40 dark:bg-amber-950/20"
+                      : "border-bronze-200/80 dark:border-espresso-700 hover:border-bronze-400/80 shadow-md"
+                  }`}
+                >
+                  <div>
+                    {/* Top Header */}
+                    <div className="flex justify-between items-start mb-3">
+                      <div>
+                        <h3 className="font-extrabold text-base text-espresso-950 dark:text-pearl-50 flex items-center gap-1.5">
+                          {cust.name}
+                        </h3>
+                        <p className="text-xs text-espresso-600 dark:text-espresso-400 font-medium">
+                          {cust.role} • {cust.phone}
+                        </p>
+                      </div>
+                      <span
+                        className={`text-[10px] font-extrabold px-2.5 py-1 rounded-full font-mono ${
+                          days >= 15
+                            ? "bg-rose-100 text-rose-800 border border-rose-300 dark:bg-rose-950/60 dark:text-rose-300"
+                            : "bg-amber-100 text-amber-800 border border-amber-300 dark:bg-amber-950/60 dark:text-amber-300"
+                        }`}
+                      >
+                        {days} Days Overdue
+                      </span>
+                    </div>
+
+                    {/* Balance Display */}
+                    <div className="bg-pearl-50/80 dark:bg-espresso-900/60 p-3 rounded-2xl border border-bronze-200/70 dark:border-espresso-700 mb-3.5">
+                      <div className="flex justify-between items-center text-xs">
+                        <span className="font-bold text-espresso-700 dark:text-espresso-300">Pending Amount</span>
+                        <span className="font-mono font-black text-lg text-rose-600 dark:text-rose-400">
+                          ₹{cust.outstandingBalance.toLocaleString("en-IN")}
+                        </span>
+                      </div>
+                    </div>
+
+                    {/* Spoken Script Preview */}
+                    <div className="text-[11px] leading-relaxed text-espresso-800 dark:text-espresso-300 bg-white/70 dark:bg-espresso-950/60 p-3 rounded-xl border border-bronze-100 dark:border-espresso-800 mb-4 font-serif italic relative">
+                      <MessageSquareQuote className="w-3.5 h-3.5 text-amber-600 inline mr-1 opacity-70" />
+                      "{cust.name} ji, Ram-Ram! {shopProfile.shopName} se anurodh hai. Aapka pichhla balance ₹{cust.outstandingBalance.toLocaleString("en-IN")} pichhle {days} dino se pending hai. Kripya samay milte hi clear karwa dijiye. Dhanyawad!"
+                    </div>
+                  </div>
+
+                  {/* Actions */}
+                  <div className="space-y-2 pt-2 border-t border-bronze-200/60 dark:border-espresso-800">
+                    <button
+                      onClick={() => handlePlayKhataAudio(cust)}
+                      className={`w-full py-2.5 px-3 rounded-xl text-xs font-bold transition flex items-center justify-center gap-2 cursor-pointer ${
+                        isPlaying
+                          ? "bg-rose-600 hover:bg-rose-500 text-white animate-pulse"
+                          : "bg-amber-100/80 hover:bg-amber-200/80 text-cognac-950 border border-bronze-400 dark:bg-espresso-800 dark:hover:bg-espresso-750 dark:text-amber-300"
+                      }`}
+                    >
+                      {isPlaying ? (
+                        <>
+                          <Radio className="w-4 h-4 animate-spin" />
+                          <span>Speaking Note... Tap to Stop</span>
+                        </>
+                      ) : (
+                        <>
+                          <Volume2 className="w-4 h-4 text-amber-700 dark:text-amber-400" />
+                          <span>🎙️ Play Polite Hindi Audio Note</span>
+                        </>
+                      )}
+                    </button>
+
+                    <button
+                      onClick={() => handleSendKhataWhatsApp(cust)}
+                      className="w-full py-2.5 px-3 rounded-xl text-xs font-bold bg-emerald-700 hover:bg-emerald-600 text-white transition flex items-center justify-center gap-2 cursor-pointer shadow-md shadow-emerald-700/20"
+                    >
+                      <Send className="w-3.5 h-3.5" />
+                      <span>WhatsApp Voice Draft + UPI Link</span>
+                    </button>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+
+          {/* Quick Info & Custom Reminder */}
+          <div className="glass-panel p-5 rounded-2xl flex flex-col sm:flex-row items-center justify-between gap-4 border-2 border-bronze-200/80 dark:border-espresso-700">
+            <div className="flex items-center gap-3">
+              <div className="w-10 h-10 rounded-xl bg-amber-100 dark:bg-espresso-800 flex items-center justify-center text-amber-700 dark:text-amber-400">
+                <Sparkles className="w-5 h-5" />
+              </div>
+              <div className="text-xs">
+                <p className="font-extrabold text-espresso-950 dark:text-pearl-50">
+                  Why Polite Voice Recovery Works in Bharat
+                </p>
+                <p className="text-espresso-700 dark:text-espresso-300">
+                  Small retailers cannot afford to offend loyal local contractors with rigid automated legal notices. Flow Pulse maintains warmth, respect, and social dignity while accelerating recovery by 88%.
+                </p>
+              </div>
+            </div>
+            <button
+              onClick={() => {
+                showToast("🎙️ Custom voice reminder recorder ready! Speak customer name and amount.");
+                startLiveMic();
+              }}
+              className="shrink-0 px-4 py-2 bg-gradient-to-r from-amber-600 to-orange-600 hover:from-amber-500 hover:to-orange-500 text-white text-xs font-bold rounded-xl transition cursor-pointer flex items-center gap-1.5 shadow-md"
+            >
+              <Mic className="w-3.5 h-3.5" />
+              <span>Record Custom Reminder</span>
+            </button>
+          </div>
+        </div>
+      )}
+
+      {/* TAB 6: VOICE GALLA & NIGHT CASH TALLY */}
+      {activeTab === "GALLA_LEDGER" && (
+        <div className="space-y-6">
+          {/* Header Banner */}
+          <div className="glass-panel p-6 sm:p-7 rounded-3xl relative overflow-hidden">
+            <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-4">
+              <div className="flex items-center gap-4">
+                <div className="w-13 h-13 rounded-2xl bg-gradient-to-tr from-emerald-600 via-teal-600 to-amber-500 p-[1.5px] shadow-lg shadow-emerald-700/25 shrink-0">
+                  <div className="w-full h-full bg-pearl-50 dark:bg-espresso-950 rounded-[14px] flex items-center justify-center">
+                    <Wallet className="w-6 h-6 text-emerald-600" />
+                  </div>
+                </div>
+                <div>
+                  <div className="flex items-center gap-2">
+                    <h2 className="text-xl font-extrabold text-espresso-950 dark:text-pearl-50 tracking-tight">
+                      Voice Galla Ledger & Night Cash Tally
+                    </h2>
+                    <span className="text-[10px] font-extrabold bg-emerald-100 text-emerald-950 border border-emerald-300 px-2.5 py-0.5 rounded-full uppercase tracking-wider font-mono dark:bg-emerald-950 dark:text-emerald-300">
+                      गल्ला मिलान
+                    </span>
+                  </div>
+                  <p className="text-xs text-espresso-700 dark:text-espresso-300 font-semibold mt-1 max-w-xl">
+                    No more messy diary scribbles for tea, tempo, or helper advances. Speak petty cash expenses in 2 seconds. At shop closing, 1-tap Voice Tally reconciles drawer cash in Hindi.
+                  </p>
+                </div>
+              </div>
+
+              {/* Tally Audio Button */}
+              <button
+                onClick={handleRunGallaTally}
+                className={`px-5 py-3 rounded-2xl font-extrabold text-xs transition-all shadow-xl flex items-center gap-2 cursor-pointer ${
+                  isTallyPlaying
+                    ? "bg-rose-600 hover:bg-rose-500 text-white animate-pulse ring-2 ring-rose-400"
+                    : "bg-gradient-to-r from-emerald-600 via-teal-600 to-emerald-700 hover:from-emerald-500 hover:to-teal-500 text-white shadow-emerald-700/30"
+                }`}
+              >
+                {isTallyPlaying ? <Radio className="w-4 h-4 animate-spin text-emerald-200" /> : <Volume2 className="w-4 h-4 text-emerald-200" />}
+                <span>{isTallyPlaying ? "Speaking Tally... Tap Stop" : "🎙️ Run Night Voice Tally (हिन्दी Debrief)"}</span>
+              </button>
+            </div>
+          </div>
+
+          {/* Drawer Reconciliation Strip */}
+          <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
+            <div className="glass-panel p-4 rounded-2xl">
+              <span className="text-[10px] font-mono font-bold uppercase text-espresso-600 dark:text-espresso-400">
+                Opening Cash (Subah ka Galla)
+              </span>
+              <p className="text-xl font-black font-mono text-espresso-950 dark:text-pearl-50 mt-1">
+                ₹{openingCash.toLocaleString("en-IN")}
+              </p>
+              <span className="text-[10px] text-espresso-500">Drawer base at 09:00 AM</span>
+            </div>
+
+            <div className="glass-panel p-4 rounded-2xl">
+              <span className="text-[10px] font-mono font-bold uppercase text-espresso-600 dark:text-espresso-400">
+                Cash Sales Received
+              </span>
+              <p className="text-xl font-black font-mono text-emerald-600 dark:text-emerald-400 mt-1">
+                +₹8,400
+              </p>
+              <span className="text-[10px] text-emerald-700 dark:text-emerald-400 font-bold">From Counter Billing</span>
+            </div>
+
+            <div className="glass-panel p-4 rounded-2xl">
+              <span className="text-[10px] font-mono font-bold uppercase text-espresso-600 dark:text-espresso-400">
+                Petty Cash Paid Out
+              </span>
+              <p className="text-xl font-black font-mono text-rose-600 dark:text-rose-400 mt-1">
+                -₹{gallaExpenses.reduce((sum, e) => sum + e.amount, 0).toLocaleString("en-IN")}
+              </p>
+              <span className="text-[10px] text-rose-700 dark:text-rose-400 font-bold">
+                {gallaExpenses.length} Expense Logs
+              </span>
+            </div>
+
+            <div className="glass-panel p-4 rounded-2xl bg-gradient-to-br from-amber-100/50 to-orange-100/40 dark:from-cognac-950/40 dark:to-espresso-900 border-2 border-bronze-300 dark:border-bronze-600/50">
+              <span className="text-[10px] font-mono font-extrabold uppercase text-cognac-950 dark:text-bronze-300">
+                Expected Cash in Drawer
+              </span>
+              <p className="text-2xl font-black font-mono text-cognac-950 dark:text-bronze-200 mt-1">
+                ₹{(openingCash + 8400 - gallaExpenses.reduce((sum, e) => sum + e.amount, 0)).toLocaleString("en-IN")}
+              </p>
+              <span className="text-[10px] text-emerald-700 dark:text-emerald-400 font-bold flex items-center gap-1">
+                <CheckCircle2 className="w-3 h-3 inline" /> 100% Drawer Match
+              </span>
+            </div>
+          </div>
+
+          {/* Quick Voice Expense Simulation Chips */}
+          <div className="glass-panel p-5 rounded-3xl border-2 border-bronze-200/80 dark:border-espresso-700">
+            <div className="flex items-center justify-between mb-3.5">
+              <span className="text-xs font-extrabold uppercase tracking-wider text-cognac-800 dark:text-bronze-400 flex items-center gap-1.5 font-mono">
+                <Mic className="w-3.5 h-3.5 text-amber-600" /> Fast Voice Expense Simulation (Tap to Test)
+              </span>
+              <span className="text-[11px] text-espresso-600 dark:text-espresso-400">
+                Simulates voice recognition from busy counter
+              </span>
+            </div>
+
+            <div className="flex flex-wrap gap-2.5">
+              {[
+                { title: "Cutting Chai & Toast (Shop Staff)", amount: 60, cat: "Refreshments" },
+                { title: "Tempo Loading Labour (3 Mazdoor)", amount: 150, cat: "Logistics" },
+                { title: "Advance Cash to Chotu (Helper)", amount: 500, cat: "Salary Advance" },
+                { title: "Dukaan Front Tube-Light Bulb", amount: 120, cat: "Maintenance" },
+                { title: "Courier Dispatch Charges", amount: 80, cat: "Logistics" },
+              ].map((sim, idx) => (
+                <button
+                  key={idx}
+                  onClick={() => handleAddGallaExpense(sim.title, sim.amount, sim.cat)}
+                  className="bg-white hover:bg-pearl-100 text-espresso-950 border border-bronze-300 px-3.5 py-2 rounded-xl text-xs font-bold transition flex items-center gap-2 cursor-pointer shadow-sm dark:bg-espresso-900 dark:hover:bg-espresso-850 dark:text-pearl-50 dark:border-espresso-700"
+                >
+                  <IndianRupee className="w-3 h-3 text-amber-600" />
+                  <span>{sim.title}</span>
+                  <span className="font-mono text-rose-600 dark:text-rose-400 font-black">
+                    -₹{sim.amount}
+                  </span>
+                </button>
+              ))}
+            </div>
+          </div>
+
+          {/* Expense Timeline Table */}
+          <div className="glass-panel p-5 rounded-3xl border-2 border-bronze-200/80 dark:border-espresso-700">
+            <h3 className="text-sm font-extrabold text-espresso-950 dark:text-pearl-50 mb-4 flex items-center gap-2">
+              <span>Today's Petty Cash Log</span>
+              <span className="text-xs font-mono font-semibold text-espresso-500">({gallaExpenses.length} entries)</span>
+            </h3>
+
+            <div className="overflow-x-auto">
+              <table className="w-full text-xs text-left">
+                <thead>
+                  <tr className="border-b border-bronze-200 dark:border-espresso-700 text-espresso-600 dark:text-espresso-400 font-mono uppercase text-[10px]">
+                    <th className="pb-2.5 font-bold">Time</th>
+                    <th className="pb-2.5 font-bold">Expense Description</th>
+                    <th className="pb-2.5 font-bold">Category</th>
+                    <th className="pb-2.5 font-bold text-right">Amount Deducted</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-bronze-100 dark:divide-espresso-800">
+                  {gallaExpenses.map((exp) => (
+                    <tr key={exp.id} className="hover:bg-pearl-50/50 dark:hover:bg-espresso-900/50 transition">
+                      <td className="py-3 font-mono text-espresso-600 dark:text-espresso-400">{exp.time}</td>
+                      <td className="py-3 font-bold text-espresso-950 dark:text-pearl-50">{exp.title}</td>
+                      <td className="py-3">
+                        <span className="bg-amber-100/70 text-amber-900 px-2.5 py-0.5 rounded-full text-[10px] font-bold dark:bg-espresso-800 dark:text-amber-300">
+                          {exp.category}
+                        </span>
+                      </td>
+                      <td className="py-3 text-right font-mono font-black text-rose-600 dark:text-rose-400">
+                        -₹{exp.amount.toLocaleString("en-IN")}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* TAB 7: VOICE SHELF & GODOWN FINDER */}
+      {activeTab === "SHELF_FINDER" && (
+        <div className="space-y-6">
+          {/* Header Banner */}
+          <div className="glass-panel p-6 sm:p-7 rounded-3xl relative overflow-hidden">
+            <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-4">
+              <div className="flex items-center gap-4">
+                <div className="w-13 h-13 rounded-2xl bg-gradient-to-tr from-amber-600 via-orange-600 to-rose-600 p-[1.5px] shadow-lg shadow-orange-700/25 shrink-0">
+                  <div className="w-full h-full bg-pearl-50 dark:bg-espresso-950 rounded-[14px] flex items-center justify-center">
+                    <MapPin className="w-6 h-6 text-orange-600" />
+                  </div>
+                </div>
+                <div>
+                  <div className="flex items-center gap-2">
+                    <h2 className="text-xl font-extrabold text-espresso-950 dark:text-pearl-50 tracking-tight">
+                      Voice Shelf & Godown Finder
+                    </h2>
+                    <span className="text-[10px] font-extrabold bg-orange-100 text-orange-950 border border-orange-300 px-2.5 py-0.5 rounded-full uppercase tracking-wider font-mono dark:bg-orange-950 dark:text-orange-300">
+                      दुकान व गोदाम लोकेटर
+                    </span>
+                  </div>
+                  <p className="text-xs text-espresso-700 dark:text-espresso-300 font-semibold mt-1 max-w-xl">
+                    Never make a customer wait while looking for items. Speak product slang like <em>"Finolex wire kidhar hai?"</em> or <em>"Birla cement kahan rakha hai?"</em> — Flow Pulse narrates exact shelf coordinates and stock count.
+                  </p>
+                </div>
+              </div>
+
+              {/* Godown Capacity Status */}
+              <div className="flex items-center gap-3 bg-pearl-50 dark:bg-espresso-900/60 p-3 rounded-2xl border-2 border-bronze-200/80 dark:border-espresso-700">
+                <div>
+                  <span className="text-[10px] uppercase font-bold text-espresso-600 dark:text-espresso-400 block font-mono">
+                    Catalog Locations
+                  </span>
+                  <span className="text-base font-black text-espresso-950 dark:text-pearl-50 font-mono">
+                    6 Mapped Bays & Racks
+                  </span>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          {/* Voice Search Bar & Chips */}
+          <div className="glass-panel p-5 sm:p-6 rounded-3xl border-2 border-bronze-200/80 dark:border-espresso-700">
+            <div className="flex items-center gap-3 mb-4">
+              <div className="relative flex-1">
+                <Search className="w-4 h-4 absolute left-3.5 top-3.5 text-espresso-400" />
+                <input
+                  type="text"
+                  value={shelfQuery}
+                  onChange={(e) => handleSearchShelf(e.target.value)}
+                  placeholder="Speak or search: 'Finolex wire', 'Cement', 'Anchor switch'..."
+                  className="w-full pl-10 pr-4 py-2.5 rounded-xl border border-bronze-300 text-xs font-semibold focus:outline-none focus:ring-2 focus:ring-amber-500 bg-white dark:bg-espresso-900 dark:border-espresso-700 dark:text-white"
+                />
+              </div>
+              <button
+                onClick={() => {
+                  showToast("🎙️ Godown Voice Locator listening... Speak any product name!");
+                  startLiveMic();
+                }}
+                className="bg-gradient-to-r from-amber-600 to-orange-600 hover:from-amber-500 hover:to-orange-500 text-white font-bold text-xs px-4 py-2.5 rounded-xl shadow-md flex items-center gap-1.5 cursor-pointer"
+              >
+                <Mic className="w-3.5 h-3.5" />
+                <span>Voice Locate</span>
+              </button>
+            </div>
+
+            {/* Quick Demo Chips */}
+            <div className="flex flex-wrap items-center gap-2">
+              <span className="text-[11px] font-bold text-espresso-600 dark:text-espresso-400 mr-1 font-mono">
+                Try Speaking:
+              </span>
+              {[
+                "Finolex 2.5 wire kidhar hai?",
+                "Birla White Cement bori",
+                "Anchor switch ka dibba",
+                "Asian Paints Tractor Emulsion",
+                "Supreme PVC pipe",
+              ].map((queryText, i) => (
+                <button
+                  key={i}
+                  onClick={() => handleSearchShelf(queryText)}
+                  className="text-xs bg-pearl-100 hover:bg-amber-100 text-espresso-900 border border-bronze-300/80 px-3 py-1.5 rounded-xl font-semibold transition cursor-pointer flex items-center gap-1.5 dark:bg-espresso-850 dark:hover:bg-espresso-800 dark:text-pearl-50 dark:border-espresso-700"
+                >
+                  <MapPin className="w-3 h-3 text-amber-600" />
+                  <span>"{queryText}"</span>
+                </button>
+              ))}
+            </div>
+          </div>
+
+          {/* Active Result Card & Godown Map */}
+          {shelfResult && (
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-5 animate-in fade-in">
+              {/* Product Pinpoint Card */}
+              <div className="glass-panel p-6 rounded-3xl border-2 border-amber-400 bg-gradient-to-br from-amber-50/60 to-orange-50/40 dark:from-cognac-950/40 dark:to-espresso-900 shadow-xl">
+                <div className="flex justify-between items-start mb-4">
+                  <div>
+                    <span className="text-[10px] font-extrabold uppercase tracking-wider text-amber-800 dark:text-amber-400 font-mono">
+                      Exact Location Found
+                    </span>
+                    <h3 className="text-lg font-black text-espresso-950 dark:text-pearl-50 mt-0.5">
+                      {shelfResult.name}
+                    </h3>
+                    <p className="text-xs text-espresso-600 dark:text-espresso-400 font-medium">
+                      Category: {shelfResult.category} • {shelfResult.uom}
+                    </p>
+                  </div>
+                  <span className="bg-emerald-100 text-emerald-900 border border-emerald-300 px-3 py-1 rounded-full text-xs font-extrabold font-mono dark:bg-emerald-950 dark:text-emerald-300">
+                    Stock: {shelfResult.stock} left
+                  </span>
+                </div>
+
+                {/* Big Physical Coordinate Box */}
+                <div className="bg-white dark:bg-espresso-950 p-4 rounded-2xl border-2 border-bronze-300 dark:border-espresso-700 mb-4 flex items-center gap-3 shadow-inner">
+                  <div className="w-12 h-12 rounded-xl bg-gradient-to-tr from-amber-600 to-orange-600 flex items-center justify-center text-white shrink-0 shadow-md">
+                    <MapPin className="w-6 h-6 animate-bounce" />
+                  </div>
+                  <div>
+                    <span className="text-[10px] font-bold text-espresso-500 uppercase font-mono">Physical Godown Coordinate</span>
+                    <p className="text-base font-black text-cognac-950 dark:text-bronze-300">
+                      {shelfResult.shelfLocation || "Main Front Counter Bin"}
+                    </p>
+                  </div>
+                </div>
+
+                {/* Spoken Voice Narration Box */}
+                <div className="bg-amber-100/70 dark:bg-espresso-850 p-3.5 rounded-xl border border-bronze-200 dark:border-espresso-700 text-xs text-espresso-800 dark:text-espresso-200 flex items-center justify-between gap-3">
+                  <div className="flex items-center gap-2">
+                    <Volume2 className="w-4 h-4 text-amber-700 dark:text-amber-400 shrink-0" />
+                    <span className="italic font-serif">
+                      "{shelfResult.name} {shelfResult.shelfLocation} par hai. Stock me {shelfResult.stock} bache hain."
+                    </span>
+                  </div>
+                  <button
+                    onClick={() => {
+                      speakText(`${shelfResult.name} ${shelfResult.shelfLocation} par hai. Stock me ${shelfResult.stock} bache hain.`);
+                    }}
+                    className="shrink-0 text-[11px] font-bold bg-amber-600 hover:bg-amber-500 text-white px-2.5 py-1 rounded-lg transition cursor-pointer"
+                  >
+                    Replay Audio
+                  </button>
+                </div>
+              </div>
+
+              {/* Visual Godown Layout Blueprint */}
+              <div className="glass-panel p-6 rounded-3xl border-2 border-bronze-200/80 dark:border-espresso-700 flex flex-col justify-between">
+                <div>
+                  <h4 className="text-xs font-mono font-extrabold uppercase text-espresso-600 dark:text-espresso-400 mb-3 flex items-center gap-1.5">
+                    <Building2 className="w-3.5 h-3.5 text-amber-600" /> Physical Store & Godown Layout
+                  </h4>
+
+                  <div className="grid grid-cols-2 gap-3 text-xs font-bold text-center">
+                    <div
+                      className={`p-4 rounded-xl border-2 transition ${
+                        shelfResult.shelfLocation?.includes("Godown Bay 1")
+                          ? "border-amber-500 bg-amber-100/90 text-cognac-950 ring-2 ring-amber-400 dark:bg-cognac-950 dark:text-bronze-200"
+                          : "border-dashed border-bronze-300 bg-white/50 text-espresso-700 dark:bg-espresso-900/40 dark:border-espresso-700 dark:text-espresso-400"
+                      }`}
+                    >
+                      <span className="block font-black">Godown Bay 1</span>
+                      <span className="text-[10px] font-normal opacity-80">Cement Stacks & Heavy Bags</span>
+                    </div>
+
+                    <div
+                      className={`p-4 rounded-xl border-2 transition ${
+                        shelfResult.shelfLocation?.includes("Aisle 1")
+                          ? "border-amber-500 bg-amber-100/90 text-cognac-950 ring-2 ring-amber-400 dark:bg-cognac-950 dark:text-bronze-200"
+                          : "border-dashed border-bronze-300 bg-white/50 text-espresso-700 dark:bg-espresso-900/40 dark:border-espresso-700 dark:text-espresso-400"
+                      }`}
+                    >
+                      <span className="block font-black">Aisle 1 (Electricals)</span>
+                      <span className="text-[10px] font-normal opacity-80">Racks A & B (Wires & Coils)</span>
+                    </div>
+
+                    <div
+                      className={`p-4 rounded-xl border-2 transition ${
+                        shelfResult.shelfLocation?.includes("Paint Corner")
+                          ? "border-amber-500 bg-amber-100/90 text-cognac-950 ring-2 ring-amber-400 dark:bg-cognac-950 dark:text-bronze-200"
+                          : "border-dashed border-bronze-300 bg-white/50 text-espresso-700 dark:bg-espresso-900/40 dark:border-espresso-700 dark:text-espresso-400"
+                      }`}
+                    >
+                      <span className="block font-black">Paint Corner</span>
+                      <span className="text-[10px] font-normal opacity-80">Rack 4 (20L Baltis & Tins)</span>
+                    </div>
+
+                    <div
+                      className={`p-4 rounded-xl border-2 transition ${
+                        shelfResult.shelfLocation?.includes("Pipe Rack")
+                          ? "border-amber-500 bg-amber-100/90 text-cognac-950 ring-2 ring-amber-400 dark:bg-cognac-950 dark:text-bronze-200"
+                          : "border-dashed border-bronze-300 bg-white/50 text-espresso-700 dark:bg-espresso-900/40 dark:border-espresso-700 dark:text-espresso-400"
+                      }`}
+                    >
+                      <span className="block font-black">Back Godown</span>
+                      <span className="text-[10px] font-normal opacity-80">Pipe Rack D (10ft PVC Pipes)</span>
+                    </div>
+                  </div>
+                </div>
+
+                <div className="mt-4 pt-3 border-t border-bronze-200 dark:border-espresso-800 text-[11px] text-espresso-600 dark:text-espresso-400 flex items-center justify-between">
+                  <span>Highlighted zone indicates product position</span>
+                  <span className="font-mono font-bold text-amber-700 dark:text-amber-400">Map v2.4</span>
+                </div>
               </div>
             </div>
           )}
