@@ -24,7 +24,11 @@ import {
   User,
   Building2,
   Languages,
-  Zap
+  Zap,
+  Play,
+  Pause,
+  Headphones,
+  Radio
 } from "lucide-react";
 import {
   initialProducts,
@@ -164,6 +168,37 @@ export default function CounterCockpit() {
   // Bill Scanner State
   const [scannedResult, setScannedResult] = useState<any | null>(null);
   const [isScanning, setIsScanning] = useState(false);
+
+  // Autonomous Voice Shop Debrief State
+  const [isDebriefPlaying, setIsDebriefPlaying] = useState(false);
+  const [showDebriefModal, setShowDebriefModal] = useState(false);
+
+  const getDebriefText = () => {
+    const owner = shopProfile.ownerName.split(" ")[0] || "Bhaiya";
+    return `Namaste ${owner} ji! Aapke jaane ke baad dukaan par chaar main events hue. Pehla, chhah customer calls aayi thi jisme se humne saat hazaar chhah sau rupaye ka order confirm kar diya — Rajesh Sharma ji ne das bori cement aur wire book ki hai. Doosra, ek HDFC Bank ki loan spam call aayi thi, maine polite mana karke auto-hangup kar diya. Teesa, cement ka delivery tempo dukaan ke bahar khada hai, staff ko unload karne bolna hai. Aur chautha, wholesale mein cement pandrah rupaye mehenga hua hai, maine dukaan ka munafa safe rakhne ke liye floor price auto-adjust kar diya hai. Aapki dukaan ka munafa aur maal bilkul surakshit hai!`;
+  };
+
+  const handleToggleDebrief = () => {
+    if (isDebriefPlaying) {
+      if (typeof window !== "undefined" && "speechSynthesis" in window) {
+        window.speechSynthesis.cancel();
+      }
+      setIsDebriefPlaying(false);
+    } else {
+      setIsDebriefPlaying(true);
+      setShowDebriefModal(true);
+      if (typeof window !== "undefined" && "speechSynthesis" in window) {
+        window.speechSynthesis.cancel();
+        const text = getDebriefText();
+        const utterance = new SpeechSynthesisUtterance(text);
+        utterance.lang = "hi-IN";
+        utterance.rate = 0.95;
+        utterance.onend = () => setIsDebriefPlaying(false);
+        utterance.onerror = () => setIsDebriefPlaying(false);
+        window.speechSynthesis.speak(utterance);
+      }
+    }
+  };
 
   // Toast & Time
   const [toast, setToast] = useState<string | null>(null);
@@ -421,6 +456,20 @@ export default function CounterCockpit() {
         </div>
 
         <div className="flex items-center gap-2.5 w-full sm:w-auto justify-end text-xs flex-wrap">
+          {/* Autonomous Voice Debrief Button */}
+          <button
+            onClick={handleToggleDebrief}
+            className={`flex items-center gap-2 px-3.5 py-2 rounded-xl border-2 transition-all text-xs font-bold shadow-md cursor-pointer ${
+              isDebriefPlaying
+                ? "bg-gradient-to-r from-rose-600 to-amber-600 text-white border-amber-300 ring-2 ring-amber-400/50"
+                : "bg-gradient-to-r from-amber-700 via-orange-600 to-amber-600 hover:from-amber-600 hover:to-orange-500 text-white border-amber-400/40 animate-pulse hover:animate-none"
+            }`}
+            title="Listen to AI Voice Debrief: What happened while you were away from the counter?"
+          >
+            {isDebriefPlaying ? <Radio className="w-4 h-4 animate-spin text-amber-200" /> : <Headphones className="w-4 h-4 text-amber-200" />}
+            <span>🎙️ {isDebriefPlaying ? "Speaking Debrief..." : "Store Debrief (Voice)"}</span>
+          </button>
+
           {/* Store Profile & Onboarding Settings Button */}
           <button
             onClick={() => {
@@ -1241,6 +1290,153 @@ export default function CounterCockpit() {
                 </button>
               </div>
             </form>
+          </div>
+        </div>
+      )}
+
+      {/* AUTONOMOUS VOICE SHOP DEBRIEF MODAL */}
+      {showDebriefModal && (
+        <div className="fixed inset-0 z-50 bg-black/75 backdrop-blur-md flex items-center justify-center p-4 overflow-y-auto animate-in fade-in duration-200">
+          <div className="glass-panel max-w-xl w-full rounded-3xl p-6 sm:p-8 border-2 border-amber-600/80 shadow-2xl relative my-auto">
+            {/* Close Button */}
+            <button
+              onClick={() => {
+                if (typeof window !== "undefined" && "speechSynthesis" in window) {
+                  window.speechSynthesis.cancel();
+                }
+                setIsDebriefPlaying(false);
+                setShowDebriefModal(false);
+              }}
+              className="absolute top-5 right-5 text-espresso-500 hover:text-espresso-950 dark:text-espresso-400 dark:hover:text-white p-1 rounded-xl cursor-pointer transition"
+            >
+              <X className="w-5 h-5" />
+            </button>
+
+            {/* Header */}
+            <div className="flex items-center gap-3.5 mb-5">
+              <div className="w-12 h-12 rounded-2xl bg-gradient-to-tr from-amber-700 via-orange-600 to-amber-500 p-[1.5px] shadow-lg shadow-orange-700/25">
+                <div className="w-full h-full bg-pearl-50 dark:bg-espresso-950 rounded-[14px] flex items-center justify-center">
+                  <Headphones className="w-6 h-6 text-amber-600" />
+                </div>
+              </div>
+              <div>
+                <h3 className="text-lg font-extrabold text-espresso-950 dark:text-white tracking-tight flex items-center gap-2">
+                  Autonomous Store Handover Debrief
+                  <Sparkles className="w-4 h-4 text-amber-600 inline" />
+                </h3>
+                <p className="text-xs text-espresso-700 dark:text-espresso-300 font-medium">
+                  What happened at your counter while you were away
+                </p>
+              </div>
+            </div>
+
+            {/* Audio Voice Player Bar with Soundwaves */}
+            <div className="mb-6 p-4.5 rounded-2xl bg-gradient-to-r from-amber-100/70 via-orange-100/60 to-amber-50/70 border-2 border-bronze-300 dark:from-cognac-950/60 dark:via-espresso-900/80 dark:to-bronze-950/60 dark:border-bronze-700/60 flex items-center justify-between gap-4">
+              <div className="flex items-center gap-3">
+                <button
+                  type="button"
+                  onClick={handleToggleDebrief}
+                  className="w-12 h-12 rounded-2xl bg-gradient-to-tr from-amber-700 to-orange-600 text-white flex items-center justify-center shadow-lg shadow-orange-700/30 hover:scale-105 transition cursor-pointer"
+                >
+                  {isDebriefPlaying ? <Pause className="w-5 h-5" /> : <Play className="w-5 h-5 ml-0.5" />}
+                </button>
+                <div>
+                  <div className="flex items-center gap-2">
+                    <span className="text-xs font-extrabold text-cognac-950 dark:text-bronze-200">
+                      {isDebriefPlaying ? "Speaking Voice Debrief (Hindi/Hinglish)..." : "Click to Play Voice Briefing"}
+                    </span>
+                    <span className="relative flex h-2 w-2">
+                      <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-amber-500 opacity-75"></span>
+                      <span className="relative inline-flex rounded-full h-2 w-2 bg-amber-600"></span>
+                    </span>
+                  </div>
+                  <p className="text-[11px] text-espresso-700 dark:text-espresso-300 mt-0.5 font-medium">
+                    AI Munimji briefing {shopProfile.ownerName} on 4 store events
+                  </p>
+                </div>
+              </div>
+
+              {/* Animated Soundwave Frequency Bars */}
+              <div className="flex items-center gap-1 h-8">
+                {[40, 75, 95, 60, 85, 100, 50, 70].map((h, idx) => (
+                  <span
+                    key={idx}
+                    className={`w-1 rounded-full bg-gradient-to-t from-amber-700 to-orange-500 transition-all duration-300 ${
+                      isDebriefPlaying ? "animate-pulse" : "opacity-40"
+                    }`}
+                    style={{ height: isDebriefPlaying ? `${h}%` : "30%" }}
+                  ></span>
+                ))}
+              </div>
+            </div>
+
+            {/* 4 Handover Events Summary */}
+            <div className="space-y-2.5 mb-5">
+              <div className="p-3 bg-pearl-50 dark:bg-espresso-950/80 rounded-xl border border-bronze-200/80 dark:border-espresso-700 text-xs flex items-center justify-between">
+                <div className="flex items-center gap-2.5">
+                  <span className="text-base">📞</span>
+                  <div>
+                    <strong className="text-espresso-950 dark:text-white">6 Customer Calls Rescued:</strong>
+                    <span className="text-espresso-700 dark:text-espresso-300 ml-1.5">Rajesh Sharma & others booked cement & wire.</span>
+                  </div>
+                </div>
+                <span className="font-extrabold font-mono text-amber-800 dark:text-bronze-300 shrink-0">+₹7,600 Closed</span>
+              </div>
+
+              <div className="p-3 bg-pearl-50 dark:bg-espresso-950/80 rounded-xl border border-bronze-200/80 dark:border-espresso-700 text-xs flex items-center justify-between">
+                <div className="flex items-center gap-2.5">
+                  <span className="text-base">🛡️</span>
+                  <div>
+                    <strong className="text-espresso-950 dark:text-white">HDFC Loan Spam Auto-Blocked:</strong>
+                    <span className="text-espresso-700 dark:text-espresso-300 ml-1.5">Telemarketer auto-hung up without ringing you.</span>
+                  </div>
+                </div>
+                <span className="font-bold text-emerald-700 dark:text-emerald-400 shrink-0 text-[11px]">0 Distraction</span>
+              </div>
+
+              <div className="p-3 bg-pearl-50 dark:bg-espresso-950/80 rounded-xl border border-bronze-200/80 dark:border-espresso-700 text-xs flex items-center justify-between">
+                <div className="flex items-center gap-2.5">
+                  <span className="text-base">🚚</span>
+                  <div>
+                    <strong className="text-espresso-950 dark:text-white">Delivery Tempo Waiting Outside:</strong>
+                    <span className="text-espresso-700 dark:text-espresso-300 ml-1.5">Birla cement delivery truck parked outside dukaan.</span>
+                  </div>
+                </div>
+                <span className="font-bold text-orange-700 dark:text-orange-400 shrink-0 text-[11px]">Unload Alert</span>
+              </div>
+
+              <div className="p-3 bg-pearl-50 dark:bg-espresso-950/80 rounded-xl border border-bronze-200/80 dark:border-espresso-700 text-xs flex items-center justify-between">
+                <div className="flex items-center gap-2.5">
+                  <span className="text-base">📈</span>
+                  <div>
+                    <strong className="text-espresso-950 dark:text-white">Wholesale Surge Protected:</strong>
+                    <span className="text-espresso-700 dark:text-espresso-300 ml-1.5">Cement wholesale rose +₹15; floor auto-adjusted.</span>
+                  </div>
+                </div>
+                <span className="font-bold text-amber-800 dark:text-bronze-300 shrink-0 text-[11px]">12% Margin Safe</span>
+              </div>
+            </div>
+
+            {/* Transcript Quote */}
+            <div className="p-3.5 rounded-xl bg-pearl-100/60 dark:bg-espresso-900/60 border border-bronze-200 dark:border-espresso-700 text-[11px] text-espresso-700 dark:text-espresso-300 italic leading-relaxed">
+              "{getDebriefText()}"
+            </div>
+
+            <div className="flex items-center justify-end gap-3 pt-4">
+              <button
+                type="button"
+                onClick={() => {
+                  if (typeof window !== "undefined" && "speechSynthesis" in window) {
+                    window.speechSynthesis.cancel();
+                  }
+                  setIsDebriefPlaying(false);
+                  setShowDebriefModal(false);
+                }}
+                className="bg-gradient-to-r from-amber-700 via-orange-600 to-amber-600 hover:from-amber-600 hover:to-orange-500 text-white font-bold text-xs sm:text-sm px-6 py-2.5 rounded-xl shadow-lg shadow-orange-700/25 flex items-center gap-2 transition cursor-pointer"
+              >
+                <CheckCircle2 className="w-4 h-4" /> Dismiss Handover & Enter Counter
+              </button>
+            </div>
           </div>
         </div>
       )}
