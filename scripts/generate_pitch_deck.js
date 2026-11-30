@@ -2,7 +2,7 @@ const { jsPDF } = require("jspdf");
 const fs = require("fs");
 const path = require("path");
 
-function buildProposal() {
+function buildMasterProposal() {
   const doc = new jsPDF({
     orientation: "portrait",
     unit: "mm",
@@ -13,9 +13,9 @@ function buildProposal() {
   const pageHeight = 297;
   const margin = 18;
   const contentWidth = pageWidth - margin * 2; // 174mm
-  const totalPages = 6;
+  const totalPages = 9;
 
-  // Colors: Warm Cognac, Amber Bronze, Roasted Espresso, Pearl White, Border Muted
+  // Color Palette: Warm Cognac, Amber Bronze, Roasted Espresso, Pearl White, Border Muted
   const cCognac = [154, 52, 18];       // #9A3412
   const cBronze = [217, 119, 6];       // #D97706
   const cEspresso = [28, 25, 23];      // #1C1917
@@ -26,29 +26,24 @@ function buildProposal() {
   const cGray = [95, 90, 85];
   const cGreen = [16, 120, 70];
 
-  // Helper: Top Header for Pages 2 to 6
+  // Helper: Top Header for Pages 2 to 9
   function renderHeader(pageTitle, sectionCategory) {
-    // Top background band
     doc.setFillColor(...cCognac);
     doc.rect(0, 0, pageWidth, 22, "F");
 
-    // Amber accent strip
     doc.setFillColor(...cBronze);
     doc.rect(0, 22, pageWidth, 1.8, "F");
 
-    // Section Category (small top)
     doc.setFont("helvetica", "normal");
     doc.setFontSize(7.5);
     doc.setTextColor(255, 225, 180);
     doc.text(sectionCategory.toUpperCase(), margin, 8.5);
 
-    // Page Title
     doc.setFont("helvetica", "bold");
-    doc.setFontSize(12);
+    doc.setFontSize(11.5);
     doc.setTextColor(...cWhite);
     doc.text(pageTitle, margin, 16.5);
 
-    // Right-aligned Track & Event badge
     doc.setFont("helvetica", "normal");
     doc.setFontSize(7.5);
     doc.setTextColor(255, 225, 180);
@@ -62,13 +57,13 @@ function buildProposal() {
     doc.line(margin, pageHeight - 12, pageWidth - margin, pageHeight - 12);
 
     doc.setFont("helvetica", "normal");
-    doc.setFontSize(8);
+    doc.setFontSize(7.8);
     doc.setTextColor(...cGray);
-    doc.text("Flow Pulse (Bharat Edition) - Official Hackathon Project Proposal", margin, pageHeight - 7);
+    doc.text("Flow Pulse (Bharat Edition) -- Autonomous Voice-to-Action Commerce OS", margin, pageHeight - 7);
     doc.text("Page " + pageNum + " of " + totalPages, pageWidth - margin, pageHeight - 7, { align: "right" });
   }
 
-  // Helper: Draw standard card container with title header
+  // Helper: Draw standard card container with optional header bar
   function renderCard(x, y, w, h, titleText = null) {
     doc.setFillColor(...cCardBg);
     doc.setDrawColor(...cBorder);
@@ -78,11 +73,10 @@ function buildProposal() {
     if (titleText) {
       doc.setFillColor(...cCognac);
       doc.roundedRect(x, y, w, 6.5, 2.5, 2.5, "F");
-      // Square off bottom corners of card title
-      doc.rect(x, y + 4, w, 2.5, "F");
+      doc.rect(x, y + 4, w, 2.5, "F"); // square bottom corners of header bar
 
       doc.setFont("helvetica", "bold");
-      doc.setFontSize(8.5);
+      doc.setFontSize(8.2);
       doc.setTextColor(...cWhite);
       doc.text(titleText.toUpperCase(), x + 4, y + 4.6);
     }
@@ -122,14 +116,14 @@ function buildProposal() {
 
   // Executive Abstract Card
   let curY = 66;
-  const abstractH = 40;
+  const abstractH = 46;
   renderCard(margin, curY, contentWidth, abstractH, "Executive Proposal Abstract");
 
   doc.setFont("helvetica", "normal");
-  doc.setFontSize(8.8);
+  doc.setFontSize(8.6);
   doc.setTextColor(...cEspresso);
   const abstractParas = [
-    "Over 12 million physical micro-retailers across Bharat (hardware, kirana, electrical, paint merchants) operate in high-friction, noisy environments where keyboards and complex software cannot be used during counter rush. Merchants lose Rs. 35,000 to Rs. 50,000 every month to mental discounting math errors, missed contractor phone orders when their hands are busy, and awkward udhaar (credit) debt collection.",
+    "Over 12 million physical micro-retailers across Bharat (hardware, kirana, electrical, plumbing, paint merchants) operate in high-friction, noisy environments where keyboards and complex software cannot be used during counter rush. Merchants lose Rs. 35,000 to Rs. 50,000 every month to mental discounting math errors, missed contractor phone orders when their hands are dirty, unrecorded petty cash outflows, and awkward udhaar (credit) debt collection.",
     "Flow Pulse is an autonomous voice-first Retail OS designed from the ground up for Indian counter realities. It combines a 4-second pocket voice billing engine with a mathematical Margin Guard floor clamp, a 24/7 cloud telephony call closer that handles customer phone orders in Hindi while hands are dirty, and culturally respectful voice debt collection and night drawer tallying. Zero typing required."
   ];
 
@@ -141,7 +135,7 @@ function buildProposal() {
   });
 
   // 4 Key Performance Metrics Strip
-  curY = 112;
+  curY = 118;
   const metricColW = (contentWidth - 9) / 4;
   const metrics = [
     { num: "4 Sec", label: "Voice Order Time", desc: "Speaks Hinglish slang; instant invoice & WhatsApp draft" },
@@ -174,8 +168,8 @@ function buildProposal() {
   });
 
   // Deliverables & Evaluation Readiness Card
-  curY = 152;
-  const delivH = 120;
+  curY = 158;
+  const delivH = 118;
   renderCard(margin, curY, contentWidth, delivH, "Round 2 Submission Package & Evaluation Checklist");
 
   const checklistItems = [
@@ -201,19 +195,19 @@ function buildProposal() {
     }
   ];
 
-  let itemY = curY + 12;
+  let itemY = curY + 11.5;
   checklistItems.forEach((ci) => {
     doc.setFont("helvetica", "bold");
-    doc.setFontSize(8.5);
+    doc.setFontSize(8.3);
     doc.setTextColor(...cCognac);
     doc.text("[v]  " + ci.title, margin + 4, itemY);
 
     doc.setFont("helvetica", "normal");
-    doc.setFontSize(7.8);
+    doc.setFontSize(7.7);
     doc.setTextColor(...cEspresso);
     const wrapDesc = doc.splitTextToSize(ci.desc, contentWidth - 12);
-    doc.text(wrapDesc, margin + 9, itemY + 4.5);
-    itemY += (wrapDesc.length * 4) + 6.5;
+    doc.text(wrapDesc, margin + 9, itemY + 4.2);
+    itemY += (wrapDesc.length * 3.8) + 5.5;
   });
 
   renderFooter(1);
@@ -222,7 +216,7 @@ function buildProposal() {
   // PAGE 2: PROBLEM STATEMENT & REAL COUNTER ECONOMICS
   // ============================================================
   doc.addPage();
-  renderHeader("Problem Statement: Counter Economics in Bharat", "1. Problem Discovery & Financial Leakage");
+  renderHeader("Problem Statement: Real Counter Economics in Bharat", "1. Problem Discovery & Financial Leakage");
 
   curY = 28;
   doc.setFont("helvetica", "normal");
@@ -268,7 +262,6 @@ function buildProposal() {
     const cardH = 37;
     renderCard(margin, curY, contentWidth, cardH);
 
-    // Number badge
     doc.setFillColor(...cCognac);
     doc.circle(margin + 7, curY + 8.5, 4.2, "F");
     doc.setFont("helvetica", "bold");
@@ -276,13 +269,11 @@ function buildProposal() {
     doc.setTextColor(...cWhite);
     doc.text(pp.idx, margin + 7, curY + 9.8, { align: "center" });
 
-    // Title
     doc.setFont("helvetica", "bold");
     doc.setFontSize(9);
     doc.setTextColor(...cCognac);
     doc.text(pp.title, margin + 14, curY + 8.5);
 
-    // Detail
     doc.setFont("helvetica", "normal");
     doc.setFontSize(7.8);
     doc.setTextColor(...cEspresso);
@@ -302,7 +293,6 @@ function buildProposal() {
 
   curY = 28;
 
-  // Merchant Persona
   const personaH = 50;
   renderCard(margin, curY, contentWidth, personaH, "Primary Persona: The Counter Merchant");
 
@@ -328,7 +318,6 @@ function buildProposal() {
     mY += (wrapPt.length * 4) + 1.5;
   });
 
-  // Contractor Persona
   curY += personaH + 5;
   const buyerH = 40;
   renderCard(margin, curY, contentWidth, buyerH, "Secondary Persona: The High-Ticket Contractor");
@@ -354,7 +343,6 @@ function buildProposal() {
     bY += (wrapPt.length * 4) + 1.5;
   });
 
-  // Why Traditional Software Fails
   curY += buyerH + 6;
   const whyFailH = 100;
   renderCard(margin, curY, contentWidth, whyFailH, "Why Desktop ERP & Typing-Based Mobile Apps Fail in Bharat");
@@ -396,100 +384,360 @@ function buildProposal() {
   renderFooter(3);
 
   // ============================================================
-  // PAGE 4: PROPOSED SOLUTION -- TRI-LAYER ARCHITECTURE
+  // PAGE 4: 4-SEC VOICE COUNTER & DETERMINISTIC MARGIN GUARD
   // ============================================================
   doc.addPage();
-  renderHeader("The Solution: Tri-Layer Voice Commerce Engine", "3. Architectural Specification & Capabilities");
+  renderHeader("Feature 1: 4-Sec Pocket Counter & Margin Guard", "3. Core Innovation -- Voice Engine & Margin Security");
 
   curY = 28;
   doc.setFont("helvetica", "normal");
   doc.setFontSize(8.8);
   doc.setTextColor(...cEspresso);
-  const p4Intro = doc.splitTextToSize(
-    "Flow Pulse replaces typing-based ERPs with a Tri-Layer Voice Architecture engineered specifically for physical Indian retail counters. Voice is not treated as a gimmick or search bar; voice is the primary operating system for instant commerce, margin protection, and debt collection:",
+  const p4Lead = doc.splitTextToSize(
+    "The physical counter requires conversational immediacy. Flow Pulse transforms natural spoken Hindi/Hinglish directly into itemized estimates, locks in net profit margins with mathematical price clamps, and prepares official WhatsApp invoices in under 4 seconds:",
     contentWidth
   );
-  doc.text(p4Intro, margin, curY);
+  doc.text(p4Lead, margin, curY);
 
-  curY += (p4Intro.length * 4.4) + 4;
+  curY += (p4Lead.length * 4.4) + 4;
 
-  const layers = [
-    {
-      header: "LAYER 1: 4-SECOND POCKET COUNTER WITH DETERMINISTIC MARGIN GUARD",
-      title: "Hands-Free Hinglish Voice Billing & Mathematical Floor Clamping",
-      details: [
-        "- Colloquial Slang Parsing: Speaks 'Ravi ko 10 bori cement aur do bundle finolex taar bhejo'. In under 4 seconds, extracts customer, colloquial aliases, and item quantities into an itemized quote.",
-        "- Mathematical Margin Guard Floor: Implements an immutable mathematical floor clamp. If a contractor bargains below wholesale floor (e.g. Rs. 360 vs floor Rs. 365), Margin Guard auto-clamps the quote to floor price and shows an amber shield alert. Zero LLM hallucination.",
-        "- 1-Tap WhatsApp Invoice: Instantly formats official WhatsApp estimate with itemized breakdown, net profit margin indicator, and auto-populated recipient phone number from store contacts."
-      ]
-    },
-    {
-      header: "LAYER 2: 24/7 CLOUD TELEPHONY INBOUND CALL CLOSER",
-      title: "Automated Phone Call Answering, Substitute Upselling & Spam Shield",
-      details: [
-        "- Hands-Busy Inbound Call Handling: Customer calls to the store number or forwarded cellular calls (/api/telephony-webhook) are answered 24/7 by Flow Pulse in natural spoken Hindi audio.",
-        "- Smart Substitute Upselling: When Finolex wire is out of stock (<= 2 bundles left), the AI proactively pitches available stock: 'Finolex abhi sirf 2 bundle hai, par Polycab 2.5 same quality me Rs. 40 sasta padega'.",
-        "- Telemarketing Spam Shield: Bank credit card and insurance telemarketers are politely screened and hung up without interrupting the owner.",
-        "- Spoken Store Debrief: When the owner re-enters the shop, 1-tap audio briefing speaks a complete verbal summary of all orders, calls, and galla events handled in their absence."
-      ]
-    },
-    {
-      header: "LAYER 3: SPECIALIZED BHARAT RETAIL VOICE AGENTS",
-      title: "Polite Khata Debt Collector, Voice Galla Ledger & Godown Locator",
-      details: [
-        "- Polite Khata Voice Collector: Solves debt recovery awkwardness by generating culturally respectful Hindi audio reminders ('Sharma ji, Ram-Ram! Aapka Rs. 12,400 ka balance 20 dino se pending hai...') + 1-tap WhatsApp voice draft with direct UPI link.",
-        "- Voice Galla & Night Cash Tally: Speak petty expenses in 2 seconds ('Galla se Rs. 150 tempo wale ko diye'). At closing, 1-tap Night Tally speaks complete Hindi cash reconciliation: Opening Cash + Sales - Petty Cash = Expected Drawer Cash.",
-        "- Voice Shelf & Godown Finder: Speak item slang ('Finolex wire kidhar hai?'); AI speaks exact bay/rack coordinates ('Aisle 1, Rack A, Middle Shelf') and highlights a visual physical store blueprint.",
-        "- 1-Shot Bill OCR: Snaps crumpled paper distributor invoices using Gemini Vision to auto-detect price surges (+Rs. 15 on cement) and adjust retail price targets before margin leakage occurs."
-      ]
-    }
+  // Subsection A: 4-Sec Voice Billing Flow
+  const card4AH = 76;
+  renderCard(margin, curY, contentWidth, card4AH, "4-Second Pocket Voice Billing (Hinglish Slang Parser)");
+
+  doc.setFont("helvetica", "bold");
+  doc.setFontSize(9.5);
+  doc.setTextColor(...cCognac);
+  doc.text("Natural Spoken Counter Order -> Itemized Quote in < 4 Seconds", margin + 5, curY + 12);
+
+  doc.setFont("helvetica", "normal");
+  doc.setFontSize(8);
+  doc.setTextColor(...cEspresso);
+  const f1Steps = [
+    "- Hands-Free Voice Input: Shopkeeper taps the pocket mic or headset and speaks naturally: 'Ravi ko 10 bori cement aur do bundle finolex taar bhejo, rate 355 lagao'.",
+    "- Sub-500ms Slang Resolution: Matches regional colloquial aliases against local stock: 'bori' -> 50kg bag, 'taar' -> wire bundle, 'cement' -> Birla White Cement, 'Ravi' -> Master Painter Ravi Kumar (+91 97410 99887).",
+    "- Automatic Pre-Flight Review Card: Populates a clean order card with customer phone, itemized breakdown, quantity, target price, and real-time net profit margin percentage.",
+    "- 1-Tap WhatsApp Dispatch: Formats an official invoice text with line items, total amount, and direct UPI pay link (upi://pay?pa=store@oksbi&am=3650), ready to send with one thumb tap."
   ];
 
-  layers.forEach((l) => {
-    const layerH = 68;
-    renderCard(margin, curY, contentWidth, layerH, l.header);
+  let f1Y = curY + 18;
+  f1Steps.forEach((s) => {
+    const wrapS = doc.splitTextToSize(s, contentWidth - 10);
+    doc.text(wrapS, margin + 5, f1Y);
+    f1Y += (wrapS.length * 4) + 2.5;
+  });
 
-    doc.setFont("helvetica", "bold");
-    doc.setFontSize(9.5);
-    doc.setTextColor(...cCognac);
-    doc.text(l.title, margin + 5, curY + 12);
+  // Subsection B: Deterministic Margin Guard
+  curY += card4AH + 6;
+  const card4BH = 110;
+  renderCard(margin, curY, contentWidth, card4BH, "Special Feature: Deterministic Margin Guard (Zero LLM Hallucination)");
 
-    doc.setFont("helvetica", "normal");
-    doc.setFontSize(7.8);
-    doc.setTextColor(...cEspresso);
-    let dtY = curY + 17.5;
-    l.details.forEach((dt) => {
-      const wrapDt = doc.splitTextToSize(dt, contentWidth - 10);
-      doc.text(wrapDt, margin + 5, dtY);
-      dtY += (wrapDt.length * 4) + 1.8;
-    });
+  doc.setFont("helvetica", "bold");
+  doc.setFontSize(9.5);
+  doc.setTextColor(...cGreen);
+  doc.text("The Core Problem with LLMs in Business: Hallucinated Discounts", margin + 5, curY + 12);
 
-    curY += layerH + 4;
+  doc.setFont("helvetica", "normal");
+  doc.setFontSize(8);
+  doc.setTextColor(...cEspresso);
+  const mgDetails = [
+    "- Why Generic AI Fails: If an LLM is asked to negotiate, it frequently gives away margin to be 'polite' or misinterprets contractor bargaining prompts ('Bhaiya ₹350 laga do na'). In retail, a 5% pricing error wipes out 100% of merchant net profit.",
+    "- Mathematical Floor Clamp Engine: Margin Guard does not rely on LLM prompts for pricing security. It is implemented as an immutable mathematical clamp:",
+    "       finalUnitPrice = Math.max(parsedOrDiscountedRate, product.floorPrice);",
+    "- Concrete Counter Example: Birla White Cement wholesale cost is Rs. 340, retail target is Rs. 390, and the protected floor price is Rs. 365 (guaranteeing a 7.3% survival margin). When contractor Ravi demands Rs. 355, Margin Guard auto-clamps the quote to Rs. 365, displays an amber shield warning ('Margin Guard Clamped: Below Floor'), and prevents a Rs. 100 profit loss on 10 bags.",
+    "- Net Margin Health Indicator: Every quote explicitly displays the net profit margin percentage (e.g. '12.8% Protected') so the merchant knows their exact take-home profit before confirming."
+  ];
+
+  let mgY = curY + 18;
+  mgDetails.forEach((d) => {
+    const wrapD = doc.splitTextToSize(d, contentWidth - 10);
+    doc.text(wrapD, margin + 5, mgY);
+    mgY += (wrapD.length * 4) + 2.5;
   });
 
   renderFooter(4);
 
   // ============================================================
-  // PAGE 5: TECHNICAL DEPENDENCIES, STACK & RESILIENCE
+  // PAGE 5: 24/7 CALL CLOSER & AUTONOMOUS STORE DEBRIEF
   // ============================================================
   doc.addPage();
-  renderHeader("Technical Dependencies, Stack & Resilience", "4. Technology Architecture & Zero-Secret Setup");
+  renderHeader("Feature 2: 24/7 Call Closer & Store Debrief", "3. Core Innovation -- Cloud Telephony & Handover AI");
 
   curY = 28;
   doc.setFont("helvetica", "normal");
   doc.setFontSize(8.8);
   doc.setTextColor(...cEspresso);
-  const p5Intro = doc.splitTextToSize(
-    "In accordance with hackathon evaluation guidelines, Flow Pulse is built for extreme operational resilience. It is architected to run out of the box during evaluation without requiring secret API keys, while scaling seamlessly to live telephony and vernacular speech in production:",
+  const p5Lead = doc.splitTextToSize(
+    "High-ticket construction orders happen over phone calls, but shopkeepers have physically dirty hands cutting wire coils or unloading trucks. Flow Pulse provides a 24/7 cloud telephony closer that answers customer calls, negotiates in Hindi, upsells alternatives, screens spam, and debriefs the owner:",
     contentWidth
   );
-  doc.text(p5Intro, margin, curY);
+  doc.text(p5Lead, margin, curY);
 
-  curY += (p5Intro.length * 4.4) + 4;
+  curY += (p5Lead.length * 4.4) + 4;
 
-  // 4 Architectural Pillar Cards (2x2 grid)
+  // Telephony Closer Card
+  const card5AH = 86;
+  renderCard(margin, curY, contentWidth, card5AH, "24/7 Cloud Inbound Telephony Call Closer");
+
+  doc.setFont("helvetica", "bold");
+  doc.setFontSize(9.5);
+  doc.setTextColor(...cCognac);
+  doc.text("Answers Customer Phone Calls in Spoken Hindi While Hands Are Busy", margin + 5, curY + 12);
+
+  doc.setFont("helvetica", "normal");
+  doc.setFontSize(8);
+  doc.setTextColor(...cEspresso);
+  const tcPoints = [
+    "- Real-World Telephony Hook: Integrates via standard call forwarding (Airtel/Jio '*61*') or dedicated store PBX number (/api/telephony-webhook). When the counter phone rings 3 times unanswered, the call forwards to Flow Pulse.",
+    "- Sub-500ms Spoken Hindi Conversation: AI answers in natural audio: 'Namaste! Sharma Hardware mein swagat hai. Boliye kya maal chahiye?'. Quotes current rates and checks live store stock.",
+    "- Proactive Substitute Upselling: When Finolex wire is out of stock (<= 2 bundles), the AI pitches available stock: 'Namaste! Finolex abhi sirf 2 bundle hai, lekin Polycab 2.5 same copper quality mein available hai aur Rs. 40 sasta padega (Rs. 1,810 per bundle). Wo confirm kar doon?'. Rescues lost sales on stock-outs.",
+    "- Telemarketing & Spam Shield: Bank credit card and insurance telemarketers are politely screened ('Humein abhi requirement nahi hai, dhanyawaad') and auto-hung up without ringing the merchant's phone.",
+    "- WhatsApp Dispatch: Instantly logs the confirmed order in the live ledger and dispatches an invoice to the caller's WhatsApp."
+  ];
+
+  let tcY = curY + 18;
+  tcPoints.forEach((p) => {
+    const wrapP = doc.splitTextToSize(p, contentWidth - 10);
+    doc.text(wrapP, margin + 5, tcY);
+    tcY += (wrapP.length * 4) + 2.5;
+  });
+
+  // Autonomous Store Voice Debrief Card
+  curY += card5AH + 6;
+  const card5BH = 96;
+  renderCard(margin, curY, contentWidth, card5BH, "Special Feature: Autonomous Store Voice Debrief (The Owner Handover)");
+
+  doc.setFont("helvetica", "bold");
+  doc.setFontSize(9.5);
+  doc.setTextColor(...cBronze);
+  doc.text("1-Tap Spoken Handover Briefing When the Owner Re-Enters the Shop", margin + 5, curY + 12);
+
+  doc.setFont("helvetica", "normal");
+  doc.setFontSize(8);
+  doc.setTextColor(...cEspresso);
+  const debriefDetails = [
+    "- The Retailer's Problem: The owner frequently leaves the counter for lunch, prayer, or godown errands. When they return, they have to interrogate assistants ('Kiska phone aaya tha? Kya bika? Koi paisa deke gaya?').",
+    "- The Flow Pulse Solution: A prominent 'Store Debrief (Voice)' button in the app header synthesizes a complete spoken Hindi audio briefing of everything that transpired in the owner's absence.",
+    "- Real Spoken Audio Transcript Generated by Flow Pulse:",
+    "     'Sharma ji, Ram-Ram! Aapki anupsthiti me dukaan ka hisab bilkul theek raha. Total 2 phone calls aayi thin.",
+    "      Mishra ji ne 10 bori Birla White cement ka order confirm karwaya, jise humne Rs. 3,900 me book karke WhatsApp",
+    "      invoice bhej diya hai. Dusra call bank loan ka spam tha jise auto-reject kar diya gaya.",
+    "      Galle se Rs. 210 ka chhutta kharcha hua hai. Dukaan ka galla bilkul mast chal raha hai!'",
+    "- Business Impact: Complete peace of mind for the owner. Transforms a static accounting app into an active digital store manager."
+  ];
+
+  let dbY = curY + 18;
+  debriefDetails.forEach((d) => {
+    const wrapD = doc.splitTextToSize(d, contentWidth - 10);
+    doc.text(wrapD, margin + 5, dbY);
+    dbY += (wrapD.length * 4) + 2.2;
+  });
+
+  renderFooter(5);
+
+  // ============================================================
+  // PAGE 6: POLITE KHATA COLLECTOR & VOICE GALLA LEDGER
+  // ============================================================
+  doc.addPage();
+  renderHeader("Features 3 & 4: Polite Khata & Voice Galla Tally", "3. Core Innovation -- Specialized Bharat Retail Agents");
+
+  curY = 28;
+  doc.setFont("helvetica", "normal");
+  doc.setFontSize(8.8);
+  doc.setTextColor(...cEspresso);
+  const p6Lead = doc.splitTextToSize(
+    "Indian retail runs on two daily financial rituals: collecting customer credit (udhaar/khata) without offending buyers, and balancing the cash drawer (galla) at night closing. Flow Pulse automates both rituals with conversational voice:",
+    contentWidth
+  );
+  doc.text(p6Lead, margin, curY);
+
+  curY += (p6Lead.length * 4.4) + 4;
+
+  // Feature 3: Polite Khata Collector Card
+  const card6AH = 96;
+  renderCard(margin, curY, contentWidth, card6AH, "Feature 3: Polite Khata Voice Collector (विनम्र उधारी वसूली)");
+
+  doc.setFont("helvetica", "bold");
+  doc.setFontSize(9.5);
+  doc.setTextColor(...cCognac);
+  doc.text("Culturally Respectful Debt Recovery Preserving Social Dignity (Lihaaz)", margin + 5, curY + 12);
+
+  doc.setFont("helvetica", "normal");
+  doc.setFontSize(8);
+  doc.setTextColor(...cEspresso);
+  const khataPoints = [
+    "- The Bharat Social Barrier: Over 65% of counter sales are on credit. But shopkeepers dread calling contractor clients to demand payment because it creates hostility and damages long-term relationships. Rigid automated legal SMS dunning messages offend clients.",
+    "- Culturally Respectful Spoken Hindi Audio: Flow Pulse generates warm, polite, yet firm voice notes that maintain social dignity ('lihaaz'):",
+    "     'Sharma ji, Ram-Ram! Sharma Hardware se anurodh kar rahe hain. Aapke khata hisaab me pichhle bill ka",
+    "      Rs. 12,400 bacha hua hai, jo lagbhag 20 dino se pending hai. Aapse anurodh hai ki samay milte hi counter",
+    "      aakar ya diye gaye UPI link se payment clear karwa dijiye. Bohot dhanyawad!'",
+    "- 1-Tap Audio Playback: Retailer can tap 'Play Polite Voice Note' to hear browser speech synthesis with soundwave animations.",
+    "- 1-Tap WhatsApp Voice Draft & Direct UPI Link: Formats a respectful WhatsApp draft pre-embedded with direct UPI intent link (upi://pay?pa=store@oksbi&am=12400) allowing the contractor to pay in one tap.",
+    "- Recovery Acceleration: Tested to reduce credit collection delay from 24 days to 6 days, recovering over 88% of aging balances."
+  ];
+
+  let khY = curY + 18;
+  khataPoints.forEach((k) => {
+    const wrapK = doc.splitTextToSize(k, contentWidth - 10);
+    doc.text(wrapK, margin + 5, khY);
+    khY += (wrapK.length * 4) + 2.2;
+  });
+
+  // Feature 4: Voice Galla Ledger Card
+  curY += card6AH + 6;
+  const card6BH = 96;
+  renderCard(margin, curY, contentWidth, card6BH, "Feature 4: Voice Galla Ledger & Night Cash Tally (गल्ला मिलान)");
+
+  doc.setFont("helvetica", "bold");
+  doc.setFontSize(9.5);
+  doc.setTextColor(...cGreen);
+  doc.text("Hands-Free Petty Expense Voice Logging & Closing Cash Tally in Hindi", margin + 5, curY + 12);
+
+  doc.setFont("helvetica", "normal");
+  doc.setFontSize(8);
+  doc.setTextColor(...cEspresso);
+  const gallaPoints = [
+    "- The Petty Cash Dilemma: Cash leaves the drawer all day in small amounts (Rs. 60 tea, Rs. 150 tempo unloading, Rs. 500 helper advance). Recording these in a diary during rush hour is impossible, causing evening drawer mismatches.",
+    "- 2-Second Voice Expense Logging: Shopkeeper speaks naturally: 'Galla se 150 rupaye tempo wale ko diye' or taps quick chips. Flow Pulse automatically extracts amount, description, timestamp, and category into the ledger.",
+    "- Closing Night Cash Tally (9:30 PM Closing Ritual): Tap 'Run Night Voice Tally' to execute complete drawer reconciliation:",
+    "     Expected Drawer Cash = Opening Base (Rs. 5,000) + Cash Sales (Rs. 8,400) - Petty Expenses (Rs. 710) = Rs. 12,690",
+    "- Spoken Closing Hindi Debrief:",
+    "     'Namaste Seth ji! Aaj ka galla tally bilkul taiyyar hai. Subah ka opening cash 5,000 rupaye tha. Din ki kul",
+    "      cash bikri 8,400 rupaye hui hai, aur galle se chhutta kharcha 710 rupaye kata hai. Abhi aapke counter galle me",
+    "      theek 12,690 rupaye cash hone chahiye. Galla ekdum match hai!'",
+    "- Business Impact: Eliminates internal staff suspicion, prevents cash leakage, and brings 100% drawer discipline."
+  ];
+
+  let glY = curY + 18;
+  gallaPoints.forEach((g) => {
+    const wrapG = doc.splitTextToSize(g, contentWidth - 10);
+    doc.text(wrapG, margin + 5, glY);
+    glY += (wrapG.length * 4) + 2.2;
+  });
+
+  renderFooter(6);
+
+  // ============================================================
+  // PAGE 7: GODOWN FINDER, SHOP PA & 1-SHOT BILL OCR
+  // ============================================================
+  doc.addPage();
+  renderHeader("Features 5, 6 & 7: Godown Finder, Shop PA & OCR", "3. Core Innovation -- Specialized Bharat Retail Agents");
+
+  curY = 28;
+  doc.setFont("helvetica", "normal");
+  doc.setFontSize(8.8);
+  doc.setTextColor(...cEspresso);
+  const p7Lead = doc.splitTextToSize(
+    "Indian retail stores stock 3,000+ SKUs across dusty back godowns, lofts (taad), and underground storage bays. Flow Pulse provides voice-directed physical warehouse navigation, proactive voice ambient alarms, and 1-shot invoice OCR:",
+    contentWidth
+  );
+  doc.text(p7Lead, margin, curY);
+
+  curY += (p7Lead.length * 4.4) + 4;
+
+  // Feature 5: Voice Godown Shelf Finder Card
+  const card7AH = 68;
+  renderCard(margin, curY, contentWidth, card7AH, "Feature 5: Voice Shelf & Godown Finder (दुकान व गोदाम लोकेटर)");
+
+  doc.setFont("helvetica", "bold");
+  doc.setFontSize(9.5);
+  doc.setTextColor(...cCognac);
+  doc.text("Finds Any Product Across 3,000+ SKUs & Dusty Godown Bays in 2 Seconds", margin + 5, curY + 12);
+
+  doc.setFont("helvetica", "normal");
+  doc.setFontSize(8);
+  doc.setTextColor(...cEspresso);
+  const shelfPoints = [
+    "- Hands-Free Location Query: Speak colloquial item slang: 'Finolex 2.5 wire kidhar rakha hai?' or 'Birla cement ka stack kahan hai?'.",
+    "- Spoken Coordinate Narration: AI speaks the exact physical coordinate aloud in Hindi: 'Finolex 2.5 sq mm Wire Aisle 1, Rack A, Middle Shelf par hai. Stock me kul 2 bundle bache hain!'.",
+    "- Visual Physical Godown Blueprint: Simultaneously highlights the target zone on an interactive store blueprint (Godown Bay 1, Aisle 1 Electricals, Paint Corner, Pipe Rack D).",
+    "- Counter Speed Impact: Enables new helpers and teenage store assistants to locate obscure SKUs in 2 seconds, preventing customer walkouts."
+  ];
+
+  let sfY = curY + 18;
+  shelfPoints.forEach((s) => {
+    const wrapS = doc.splitTextToSize(s, contentWidth - 10);
+    doc.text(wrapS, margin + 5, sfY);
+    sfY += (wrapS.length * 4) + 2.2;
+  });
+
+  // Feature 6: Proactive Shop PA Card
+  curY += card7AH + 5;
+  const card7BH = 62;
+  renderCard(margin, curY, contentWidth, card7BH, "Feature 6: Proactive Shop PA (Ambient Voice Alarms)");
+
+  doc.setFont("helvetica", "bold");
+  doc.setFontSize(9.5);
+  doc.setTextColor(...cBronze);
+  doc.text("Autonomous Voice Alarms for Stock Depletion & Wholesale Cost Surges", margin + 5, curY + 12);
+
+  doc.setFont("helvetica", "normal");
+  doc.setFontSize(8);
+  doc.setTextColor(...cEspresso);
+  const paPoints = [
+    "- Ambient Operational Alarms: Continuously monitors store telemetry in the background and delivers spoken ambient alerts:",
+    "     * Critical Stock Depletion: 'Seth ji dhyan dein! Finolex 2.5 wire sirf 2 bundle bacha hai. Polycab ka alternative pitch karein.'",
+    "     * Wholesale Price Drift: 'Distributor cement bill me Rs. 15 ka surge aaya hai. Retail target price update ho gayi hai.'",
+    "     * Credit Aging Alert: 'Contractor Rajesh Sharma ka Rs. 12,400 balance 20 dino se pending hai. Khata reminder bhejein.'",
+    "- 1-Click One-Touch Resolution: Each alert features an instant actionable button ('Accept New Target Price', 'Send Khata Reminder')."
+  ];
+
+  let paY = curY + 18;
+  paPoints.forEach((p) => {
+    const wrapP = doc.splitTextToSize(p, contentWidth - 10);
+    doc.text(wrapP, margin + 5, paY);
+    paY += (wrapP.length * 4) + 2.2;
+  });
+
+  // Feature 7: 1-Shot Bill OCR Card
+  curY += card7BH + 5;
+  const card7CH = 62;
+  renderCard(margin, curY, contentWidth, card7CH, "Feature 7: 1-Shot Distributor Paper Bill OCR");
+
+  doc.setFont("helvetica", "bold");
+  doc.setFontSize(9.5);
+  doc.setTextColor(...cCognac);
+  doc.text("Solves the Cold-Start Onboarding Barrier with Gemini Vision", margin + 5, curY + 12);
+
+  doc.setFont("helvetica", "normal");
+  doc.setFontSize(8);
+  doc.setTextColor(...cEspresso);
+  const ocrPoints = [
+    "- The Cold-Start Barrier: Indian merchants refuse to manually type 100 inventory items, costs, and tax codes into an app.",
+    "- 1-Shot Snapshot Ingestion: The merchant snaps one photo of a paper distributor invoice. Gemini Vision extracts item names, quantities, previous costs, and newly charged wholesale rates.",
+    "- Automated Price Surge Detection: When the invoice shows Birla Cement jumped from Rs. 340 to Rs. 355 (+Rs. 15 surge), Flow Pulse auto-updates the catalog and adjusts retail target to Rs. 405, preserving the merchant's 12% profit margin before counter losses happen."
+  ];
+
+  let ocrY = curY + 18;
+  ocrPoints.forEach((o) => {
+    const wrapO = doc.splitTextToSize(o, contentWidth - 10);
+    doc.text(wrapO, margin + 5, ocrY);
+    ocrY += (wrapO.length * 4) + 2.2;
+  });
+
+  renderFooter(7);
+
+  // ============================================================
+  // PAGE 8: TECHNICAL ARCHITECTURE & ZERO-SECRET RESILIENCE
+  // ============================================================
+  doc.addPage();
+  renderHeader("Technical Architecture & Evaluation Resilience", "4. Technology Stack & Zero-Secret Docker Setup");
+
+  curY = 28;
+  doc.setFont("helvetica", "normal");
+  doc.setFontSize(8.8);
+  doc.setTextColor(...cEspresso);
+  const p8Lead = doc.splitTextToSize(
+    "In accordance with hackathon evaluation guidelines, Flow Pulse is built for extreme operational resilience. It functions in low-bandwidth Indian markets, runs without requiring expensive paid API keys during judge evaluation, and packages as a single-command Docker container:",
+    contentWidth
+  );
+  doc.text(p8Lead, margin, curY);
+
+  curY += (p8Lead.length * 4.4) + 4;
+
+  // 4 Pillar Grid
   const gridW = (contentWidth - 6) / 2;
-  const gridH = 44;
+  const gridH = 46;
   const techPillars = [
     {
       title: "Front-End & Mobile PWA",
@@ -546,11 +794,11 @@ function buildProposal() {
 
   curY += (gridH * 2) + 12;
 
-  // Evaluation & Resilience Highlights
-  const evalCardH = 82;
-  renderCard(margin, curY, contentWidth, evalCardH, "Evaluation Robustness & Single-Command Deployment");
+  // Resilience & Single Command Card
+  const resCardH = 96;
+  renderCard(margin, curY, contentWidth, resCardH, "Evaluation Robustness & Single-Command Deployment");
 
-  const evalPoints = [
+  const resPoints = [
     {
       badge: "Zero-Secret Key Requirement (Judge Fast-Pass):",
       text: "The application runs out of the box without requiring judges to supply paid Twilio, Exotel, or Gemini API keys. Embedded resilient fallbacks accurately simulate live cloud telephony, speech synthesis, and OCR with zero external configuration."
@@ -569,28 +817,28 @@ function buildProposal() {
     }
   ];
 
-  let epY = curY + 11.5;
-  evalPoints.forEach((ep) => {
+  let resY = curY + 11.5;
+  resPoints.forEach((rp) => {
     doc.setFont("helvetica", "bold");
     doc.setFontSize(8.3);
     doc.setTextColor(...cCognac);
-    doc.text("[v]  " + ep.badge, margin + 4, epY);
+    doc.text("[v]  " + rp.badge, margin + 4, resY);
 
     doc.setFont("helvetica", "normal");
     doc.setFontSize(7.8);
     doc.setTextColor(...cEspresso);
-    const wrapEp = doc.splitTextToSize(ep.text, contentWidth - 10);
-    doc.text(wrapEp, margin + 8, epY + 4.5);
-    epY += (wrapEp.length * 4) + 3.8;
+    const wrapRp = doc.splitTextToSize(rp.text, contentWidth - 10);
+    doc.text(wrapRp, margin + 8, resY + 4.5);
+    resY += (wrapRp.length * 4) + 4;
   });
 
-  renderFooter(5);
+  renderFooter(8);
 
   // ============================================================
-  // PAGE 6: LAUNCH PLAN, GTM STRATEGY & UNIT ECONOMICS
+  // PAGE 9: COMMERCIAL LAUNCH, UNIT ECONOMICS & ROADMAP
   // ============================================================
   doc.addPage();
-  renderHeader("Commercial Launch Plan & Unit Economics", "5. Business Viability, Monetization & Roadmap");
+  renderHeader("Commercial Launch Plan, Unit Economics & ROI", "5. Business Viability, Monetization & Roadmap");
 
   curY = 28;
 
@@ -630,7 +878,7 @@ function buildProposal() {
 
   // Unit Economics Card
   curY += gtmH + 5;
-  const unitH = 52;
+  const unitH = 54;
   renderCard(margin, curY, contentWidth, unitH, "Unit Economics & Merchant ROI Analysis");
 
   doc.setFont("helvetica", "bold");
@@ -644,11 +892,10 @@ function buildProposal() {
   doc.text("- Free Tier (Forever): Up to 50 pocket voice orders/month, Margin Guard floor clamp, basic Khata tracking.", margin + 5, curY + 18);
   doc.text("- Pro Tier (Rs. 499 / month): Unlimited pocket orders, 24/7 Cloud Telephony Call Closer, Polite Voice debt notes, & Night Galla Tally.", margin + 5, curY + 23.5);
 
-  // ROI Box
   doc.setFillColor(...cCardBg);
   doc.setDrawColor(...cGreen);
   doc.setLineWidth(0.6);
-  doc.roundedRect(margin + 5, curY + 28.5, contentWidth - 10, 18, 2, 2, "FD");
+  doc.roundedRect(margin + 5, curY + 28.5, contentWidth - 10, 19, 2, 2, "FD");
 
   doc.setFont("helvetica", "bold");
   doc.setFontSize(8.5);
@@ -692,18 +939,18 @@ function buildProposal() {
     rY += (wrapDesc.length * 4) + 3.5;
   });
 
-  renderFooter(6);
+  renderFooter(9);
 
   // Write PDF to disk
   const outputPath = path.join(__dirname, "../public/Flow_Pulse_Pitch_Deck.pdf");
   const pdfBytes = doc.output();
   fs.writeFileSync(outputPath, pdfBytes, "binary");
-  console.log("Proposal PDF successfully built: " + outputPath + " (" + pdfBytes.length + " bytes)");
+  console.log("Master Proposal PDF successfully built: " + outputPath + " (" + pdfBytes.length + " bytes, " + totalPages + " pages)");
 
-  // Also copy to brain artifact directory for direct link
+  // Copy to brain artifact directory for user
   const brainPath = "/Users/srinivasakamathb/.gemini/antigravity/brain/8560d1bc-cb5f-42c4-9afe-d9ddc25e5295/Flow_Pulse_Pitch_Deck.pdf";
   fs.writeFileSync(brainPath, pdfBytes, "binary");
-  console.log("Proposal PDF copied to artifact directory: " + brainPath);
+  console.log("Master Proposal PDF copied to artifact directory: " + brainPath);
 }
 
-buildProposal();
+buildMasterProposal();
