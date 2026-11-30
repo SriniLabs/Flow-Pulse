@@ -113,7 +113,7 @@ function buildMasterProposal() {
   doc.setFontSize(8);
   doc.setTextColor(255, 225, 180);
   doc.text("Track 04: Small Business | Submission Date: Nov 30, 2026 | Extension of Round 1 Idea", margin, 43.5);
-  doc.text("Live Cloud App: https://flow-pulse-m7w5.onrender.com | GitHub: SriniLabs/Flow-Pulse", margin, 49.5);
+  doc.text("Live App: https://flow-pulse-m7w5.onrender.com | Demo: youtu.be/kHT3CUFpWdU | GitHub: SriniLabs/Flow-Pulse", margin, 49.5);
 
   // Executive Abstract Card
   let curY = 66;

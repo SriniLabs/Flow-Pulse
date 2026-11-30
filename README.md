@@ -6,6 +6,7 @@
 [![Tailwind CSS](https://img.shields.io/badge/Tailwind-3.4-38B2AC?style=flat&logo=tailwind-css)](https://tailwindcss.com/)
 [![Docker Ready](https://img.shields.io/badge/Docker-Single--Command%20Ready-2496ED?style=flat&logo=docker)](https://www.docker.com/)
 [![Live Demo](https://img.shields.io/badge/Live%20Demo-flow--pulse--m7w5.onrender.com-success?style=flat&logo=render)](https://flow-pulse-m7w5.onrender.com)
+[![YouTube Demo](https://img.shields.io/badge/YouTube-Video%20Demo%20(Working%20Product)-red?style=flat&logo=youtube)](https://youtu.be/kHT3CUFpWdU)
 [![Evaluation Pass](https://img.shields.io/badge/Judge%20Fast--Pass-Zero%20Secret%20Keys%20Required-success?style=flat)]()
 [![PWA Cross-Platform](https://img.shields.io/badge/PWA-Mac%20%7C%20Android%20%7C%20Windows-FF9800?style=flat)]()
 [![Hackathon](https://img.shields.io/badge/Scaler%20×%20Wispr%20Flow-National%20Hackathon-FF5722?style=flat)](https://scaler.com/)
@@ -17,6 +18,7 @@
 > **Track:** Track 04 — Small Business (Retail OS for Bharat)  
 > **Theme:** Small Business  
 > **Live Deployed URL:** [https://flow-pulse-m7w5.onrender.com](https://flow-pulse-m7w5.onrender.com)  
+> **YouTube Video Demo:** [https://youtu.be/kHT3CUFpWdU](https://youtu.be/kHT3CUFpWdU)  
 > **GitHub Repository:** [https://github.com/SriniLabs/Flow-Pulse](https://github.com/SriniLabs/Flow-Pulse)  
 > **Official Pitch Deck (PDF):** [Flow_Pulse_Pitch_Deck.pdf](./public/Flow_Pulse_Pitch_Deck.pdf)  
 > **Docker Setup:** Single-command run with `docker compose up` (Zero API keys required)
