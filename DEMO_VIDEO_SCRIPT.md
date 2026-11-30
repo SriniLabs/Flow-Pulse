@@ -60,15 +60,16 @@
 * **Visual:** Click on the **"Voice Galla & Cash Tally"** tab.
 * **Action:** Tap the chip **"Tempo Loading -₹150"**, then click **"🎙️ Run Night Voice Tally"**.
 * **Audio / What You Hear & Say:**
-  > *(Browser speaks audio):* *"Namaste Seth ji! Aaj ka galla tally bilkul taiyyar hai... Abhi aapke counter galle me theek 12,690 rupaye cash hone chahiye. Galla ekdum match hai!"*  
-  > *You say:* *"No more messy diary scribbles. Shopkeepers speak petty expenses like tea and tempo loading in 2 seconds. At 9:30 PM closing, one tap verbally reconciles drawer cash against daily sales in Hindi."*
+  > *(Browser speaks in smooth, deep male audio):* *"Namaste Seth ji! Aaj ka galla tally bilkul taiyyar hai... Abhi aapke counter galle me theek 12,690 rupaye cash hone chahiye. Galla ekdum match hai!"*  
+  > *You say:* *"No more messy diary scribbles. Shopkeepers speak petty expenses like tea and tempo loading in 2 seconds. At 9:30 PM closing, one tap verbally reconciles drawer cash against daily sales."*
 
 ---
 
-### [2:20 - 2:40] Scene 6: Voice Godown Shelf Locator & Wrap-up
-* **Visual:** Click on the **"Shelf & Godown Finder"** tab, click **"Finolex 2.5 wire kidhar hai?"**, show highlighted map, then tap top header **"🎙️ Store Debrief"**.
-* **Audio / What You Say:**
-  > *"Helpers can verbally find any of 3,000 SKUs in 2 seconds. And when the owner returns from lunch, the Autonomous Store Debrief speaks everything that happened in their absence.*  
+### [2:20 - 2:45] Scene 6: Multilingual Bharat Engine, Godown Locator & Wrap-up
+* **Visual:** Tap the **Language Switcher** in the top header, show **Kannada (ಕನ್ನಡ)** or **Tamil (தமிழ்)** or **English**, tap **"Store Debrief"** or **"Godown Shelf Locator"**.
+* **Audio / What You Hear & Say:**
+  > *(Browser speaks in chosen language with crystal-clear male voice):* *"ನಮಸ್ಕಾರ ಶರ್ಮಾ ಅವರೇ! ಅಂಗಡಿಯ ಲೆಕ್ಕಾಚಾರ ಸಂಪೂರ್ಣ ಸುರಕ್ಷಿತವಾಗಿದೆ..."*  
+  > *You say:* *"Because India runs on regional voice, Flow Pulse supports Hindi, English, Kannada, Tamil, Telugu, and Malayalam with a warm, crystal-clear male voice. And with Godown Locator, even teenage helpers can find any of 3,000 SKUs in 2 seconds.*  
   > *Flow Pulse is 100% containerized with Docker, runs without secret keys, and saves Indian retailers ₹18,000 every single month for a ₹499 tool.*  
   > *India runs on voice, and Flow Pulse runs Bharat retail. Thank you!"*
 
