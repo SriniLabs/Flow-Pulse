@@ -2385,7 +2385,7 @@ export default function CounterCockpit() {
               </a>
 
               <a
-                href="https://github.com/SriniLabs/Flow-Pluse"
+                href="https://github.com/SriniLabs/Flow-Pulse"
                 target="_blank"
                 rel="noopener noreferrer"
                 className="w-full sm:w-auto px-5 py-2.5 rounded-xl bg-espresso-950 hover:bg-espresso-900 text-white dark:bg-pearl-50 dark:text-espresso-950 dark:hover:bg-pearl-200 text-xs font-bold flex items-center justify-center gap-2 transition shadow-md cursor-pointer"
