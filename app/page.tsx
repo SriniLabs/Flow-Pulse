@@ -112,6 +112,11 @@ export default function CounterCockpit() {
   const [profileDraft, setProfileDraft] = useState<ShopProfile>(defaultProfile);
   const [showOnboardingModal, setShowOnboardingModal] = useState(false);
 
+  // Download & Install Modal State (Mac, Android, Windows)
+  const [showDownloadModal, setShowDownloadModal] = useState<boolean>(false);
+  const [deferredInstallPrompt, setDeferredInstallPrompt] = useState<any>(null);
+  const [isAppInstalled, setIsAppInstalled] = useState<boolean>(false);
+
   useEffect(() => {
     setMounted(true);
     
@@ -143,6 +148,17 @@ export default function CounterCockpit() {
     if (typeof window !== "undefined" && "serviceWorker" in navigator) {
       navigator.serviceWorker.register("/sw.js").catch(() => {});
     }
+
+    // Capture PWA native install prompt for 1-click install on Android, Mac & Windows
+    const handleBeforeInstall = (e: any) => {
+      e.preventDefault();
+      setDeferredInstallPrompt(e);
+    };
+    window.addEventListener("beforeinstallprompt", handleBeforeInstall);
+    window.addEventListener("appinstalled", () => {
+      setIsAppInstalled(true);
+      setDeferredInstallPrompt(null);
+    });
 
     // Restore Store Profile
     try {
@@ -195,6 +211,22 @@ export default function CounterCockpit() {
     const meta = SUPPORTED_LANGUAGES[lang];
     showToast(`🌐 Language: ${meta.nativeLabel} (${meta.label}) · Smooth Male Voice`);
     playSmoothMaleVoice(meta.switchAnnouncement, lang);
+  };
+
+  const handleTriggerNativeInstall = async () => {
+    if (deferredInstallPrompt) {
+      try {
+        deferredInstallPrompt.prompt();
+        const choice = await deferredInstallPrompt.userChoice;
+        if (choice?.outcome === "accepted") {
+          setIsAppInstalled(true);
+          showToast("🚀 Flow Pulse successfully installed as a standalone app!");
+        }
+      } catch (err) {
+        // fallback
+      }
+      setDeferredInstallPrompt(null);
+    }
   };
 
   const handleSaveProfile = (profileToSave: ShopProfile) => {
@@ -637,6 +669,16 @@ export default function CounterCockpit() {
           >
             <Store className="w-3.5 h-3.5 text-cognac-700 dark:text-bronze-400" />
             <span>Store Profile</span>
+          </button>
+
+          {/* Download & Install App Button (Mac, Android, Windows) */}
+          <button
+            onClick={() => setShowDownloadModal(true)}
+            className="flex items-center gap-1.5 px-3.5 py-2 rounded-xl border-2 transition-all text-xs font-bold shadow-sm cursor-pointer bg-gradient-to-r from-amber-50 to-orange-50 hover:from-amber-100 hover:to-orange-100 border-amber-300/80 text-cognac-950 dark:from-amber-950/40 dark:to-orange-950/40 dark:border-amber-700/60 dark:text-amber-300"
+            title="Download & Install Flow Pulse for Mac, Android, and Windows"
+          >
+            <Download className="w-3.5 h-3.5 text-cognac-700 dark:text-amber-400" />
+            <span>Install App</span>
           </button>
 
           {/* Multilingual Voice Language Switcher Dropdown */}
@@ -2220,6 +2262,136 @@ export default function CounterCockpit() {
               >
                 <CheckCircle2 className="w-4 h-4" /> Dismiss Handover & Enter Counter
               </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Native App Download & Install Modal (Mac, Android, Windows) */}
+      {showDownloadModal && (
+        <div className="fixed inset-0 z-[120] bg-black/60 backdrop-blur-sm flex items-center justify-center p-4 animate-in fade-in duration-200">
+          <div className="bg-white dark:bg-espresso-900 border-2 border-bronze-300 dark:border-bronze-700/70 rounded-3xl p-6 sm:p-7 max-w-xl w-full shadow-2xl relative text-espresso-950 dark:text-pearl-50 max-h-[90vh] overflow-y-auto">
+            <button
+              onClick={() => setShowDownloadModal(false)}
+              className="absolute top-5 right-5 text-espresso-400 hover:text-espresso-700 dark:hover:text-pearl-100 p-1.5 rounded-xl hover:bg-pearl-100 dark:hover:bg-espresso-800 transition cursor-pointer"
+            >
+              <X className="w-5 h-5" />
+            </button>
+
+            <div className="flex items-center gap-3 mb-4">
+              <div className="w-12 h-12 rounded-2xl bg-gradient-to-tr from-amber-600 to-orange-500 flex items-center justify-center shadow-lg shadow-orange-600/30 text-white text-xl">
+                📲
+              </div>
+              <div>
+                <h3 className="text-lg font-extrabold flex items-center gap-2">
+                  Install Flow Pulse
+                  <span className="text-[10px] font-mono uppercase bg-amber-100 dark:bg-cognac-950 text-cognac-950 dark:text-bronze-300 px-2.5 py-0.5 rounded-full border border-bronze-300 dark:border-bronze-700">
+                    Cross-Platform PWA
+                  </span>
+                </h3>
+                <p className="text-xs text-espresso-600 dark:text-espresso-300 font-medium">
+                  Run as a standalone native app on Android, Mac, and Windows with offline support
+                </p>
+              </div>
+            </div>
+
+            {/* Direct 1-Tap Native Install Banner if browser supports it */}
+            {deferredInstallPrompt && !isAppInstalled && (
+              <div className="mb-5 p-4 rounded-2xl bg-gradient-to-r from-amber-500/15 via-orange-500/15 to-amber-500/10 border-2 border-amber-500/40 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 shadow-sm">
+                <div>
+                  <div className="text-xs font-bold text-cognac-950 dark:text-amber-300 flex items-center gap-1.5">
+                    <Sparkles className="w-3.5 h-3.5 text-amber-600 dark:text-amber-400" />
+                    Instant 1-Click Install Available!
+                  </div>
+                  <p className="text-[11px] text-espresso-700 dark:text-espresso-300 mt-0.5">
+                    Your browser supports direct installation. Tap below to add Flow Pulse to your desktop or home screen.
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={handleTriggerNativeInstall}
+                  className="bg-gradient-to-r from-amber-700 via-orange-600 to-amber-600 hover:from-amber-600 hover:to-orange-500 text-white text-xs font-extrabold px-4 py-2.5 rounded-xl shadow-md cursor-pointer shrink-0 transition flex items-center gap-1.5"
+                >
+                  <Download className="w-3.5 h-3.5" />
+                  Install Now
+                </button>
+              </div>
+            )}
+
+            {isAppInstalled && (
+              <div className="mb-5 p-3.5 rounded-2xl bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-300 dark:border-emerald-700 text-emerald-900 dark:text-emerald-200 text-xs flex items-center gap-2">
+                <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
+                <span>Flow Pulse is already installed on this device! You can launch it directly from your applications or home screen.</span>
+              </div>
+            )}
+
+            {/* 3 Platform Guides */}
+            <div className="space-y-3 mb-5">
+              {/* Android */}
+              <div className="p-3.5 rounded-2xl bg-pearl-50 dark:bg-espresso-950/80 border border-bronze-200 dark:border-espresso-700 flex items-start gap-3">
+                <div className="w-9 h-9 rounded-xl bg-emerald-100 dark:bg-emerald-950/80 text-emerald-800 dark:text-emerald-300 flex items-center justify-center font-bold text-base shrink-0">
+                  🤖
+                </div>
+                <div className="text-xs">
+                  <h4 className="font-bold text-espresso-950 dark:text-white flex items-center gap-1.5">
+                    Android (Smartphone & Tablet)
+                  </h4>
+                  <p className="text-espresso-700 dark:text-espresso-300 mt-0.5 leading-relaxed">
+                    Open in Google Chrome or Samsung Internet, tap the top-right <strong>Menu (⋮)</strong>, and select <strong>"Add to Home Screen"</strong> or <strong>"Install app"</strong>. Flow Pulse runs in standalone fullscreen without an address bar.
+                  </p>
+                </div>
+              </div>
+
+              {/* macOS */}
+              <div className="p-3.5 rounded-2xl bg-pearl-50 dark:bg-espresso-950/80 border border-bronze-200 dark:border-espresso-700 flex items-start gap-3">
+                <div className="w-9 h-9 rounded-xl bg-slate-100 dark:bg-slate-800 text-slate-800 dark:text-slate-200 flex items-center justify-center font-bold text-base shrink-0">
+                  🍎
+                </div>
+                <div className="text-xs">
+                  <h4 className="font-bold text-espresso-950 dark:text-white flex items-center gap-1.5">
+                    Apple Mac (macOS Dock App)
+                  </h4>
+                  <p className="text-espresso-700 dark:text-espresso-300 mt-0.5 leading-relaxed">
+                    In Chrome or Edge, click the <strong>Install</strong> icon in the address bar (or <em>Share → Add to Dock</em> in Safari). Flow Pulse launches with a native window frame and persistent keyboard shortcuts.
+                  </p>
+                </div>
+              </div>
+
+              {/* Windows */}
+              <div className="p-3.5 rounded-2xl bg-pearl-50 dark:bg-espresso-950/80 border border-bronze-200 dark:border-espresso-700 flex items-start gap-3">
+                <div className="w-9 h-9 rounded-xl bg-blue-100 dark:bg-blue-950/80 text-blue-800 dark:text-blue-300 flex items-center justify-center font-bold text-base shrink-0">
+                  🪟
+                </div>
+                <div className="text-xs">
+                  <h4 className="font-bold text-espresso-950 dark:text-white flex items-center gap-1.5">
+                    Windows PC & Surface
+                  </h4>
+                  <p className="text-espresso-700 dark:text-espresso-300 mt-0.5 leading-relaxed">
+                    In Microsoft Edge or Chrome, click the <strong>App Available</strong> icon in the address bar or select <em>Apps → Install this site as an app</em>. Pins directly to your Windows Taskbar and Start Menu.
+                  </p>
+                </div>
+              </div>
+            </div>
+
+            {/* Quick Downloads & Resources Strip */}
+            <div className="border-t border-bronze-200 dark:border-espresso-800 pt-4 flex flex-col sm:flex-row items-center justify-between gap-3">
+              <a
+                href="/Flow_Pulse_Pitch_Deck.pdf"
+                download="Flow_Pulse_Pitch_Deck.pdf"
+                className="w-full sm:w-auto px-4 py-2.5 rounded-xl border-2 border-bronze-300 dark:border-bronze-700 text-xs font-bold text-espresso-900 dark:text-bronze-200 hover:bg-pearl-100 dark:hover:bg-espresso-850 flex items-center justify-center gap-2 transition cursor-pointer"
+              >
+                <Download className="w-3.5 h-3.5 text-cognac-700 dark:text-bronze-400" />
+                <span>Download Pitch Deck (PDF)</span>
+              </a>
+
+              <a
+                href="https://github.com/SriniLabs/Flow-Pluse"
+                target="_blank"
+                rel="noopener noreferrer"
+                className="w-full sm:w-auto px-5 py-2.5 rounded-xl bg-espresso-950 hover:bg-espresso-900 text-white dark:bg-pearl-50 dark:text-espresso-950 dark:hover:bg-pearl-200 text-xs font-bold flex items-center justify-center gap-2 transition shadow-md cursor-pointer"
+              >
+                <span>⭐ View GitHub Repository</span>
+              </a>
             </div>
           </div>
         </div>
