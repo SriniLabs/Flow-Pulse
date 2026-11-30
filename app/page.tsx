@@ -2374,23 +2374,32 @@ export default function CounterCockpit() {
             </div>
 
             {/* Quick Downloads & Resources Strip */}
-            <div className="border-t border-bronze-200 dark:border-espresso-800 pt-4 flex flex-col sm:flex-row items-center justify-between gap-3">
+            <div className="border-t border-bronze-200 dark:border-espresso-800 pt-4 flex flex-col sm:flex-row items-center justify-between gap-2.5">
               <a
                 href="/Flow_Pulse_Pitch_Deck.pdf"
                 download="Flow_Pulse_Pitch_Deck.pdf"
-                className="w-full sm:w-auto px-4 py-2.5 rounded-xl border-2 border-bronze-300 dark:border-bronze-700 text-xs font-bold text-espresso-900 dark:text-bronze-200 hover:bg-pearl-100 dark:hover:bg-espresso-850 flex items-center justify-center gap-2 transition cursor-pointer"
+                className="w-full sm:w-auto px-3.5 py-2 rounded-xl border-2 border-bronze-300 dark:border-bronze-700 text-xs font-bold text-espresso-900 dark:text-bronze-200 hover:bg-pearl-100 dark:hover:bg-espresso-850 flex items-center justify-center gap-1.5 transition cursor-pointer"
               >
                 <Download className="w-3.5 h-3.5 text-cognac-700 dark:text-bronze-400" />
-                <span>Download Pitch Deck (PDF)</span>
+                <span>Pitch Deck (PDF)</span>
+              </a>
+
+              <a
+                href="https://flow-pulse-m7w5.onrender.com"
+                target="_blank"
+                rel="noopener noreferrer"
+                className="w-full sm:w-auto px-3.5 py-2 rounded-xl border-2 border-emerald-300 dark:border-emerald-700/60 bg-emerald-50 dark:bg-emerald-950/40 text-emerald-900 dark:text-emerald-200 text-xs font-bold flex items-center justify-center gap-1.5 transition cursor-pointer"
+              >
+                <span>🌐 Live Cloud App</span>
               </a>
 
               <a
                 href="https://github.com/SriniLabs/Flow-Pulse"
                 target="_blank"
                 rel="noopener noreferrer"
-                className="w-full sm:w-auto px-5 py-2.5 rounded-xl bg-espresso-950 hover:bg-espresso-900 text-white dark:bg-pearl-50 dark:text-espresso-950 dark:hover:bg-pearl-200 text-xs font-bold flex items-center justify-center gap-2 transition shadow-md cursor-pointer"
+                className="w-full sm:w-auto px-4 py-2 rounded-xl bg-espresso-950 hover:bg-espresso-900 text-white dark:bg-pearl-50 dark:text-espresso-950 dark:hover:bg-pearl-200 text-xs font-bold flex items-center justify-center gap-1.5 transition shadow-sm cursor-pointer"
               >
-                <span>⭐ View GitHub Repository</span>
+                <span>⭐ GitHub</span>
               </a>
             </div>
           </div>

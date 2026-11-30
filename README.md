@@ -5,6 +5,7 @@
 [![TypeScript](https://img.shields.io/badge/TypeScript-5.7-blue?style=flat&logo=typescript)](https://www.typescriptlang.org/)
 [![Tailwind CSS](https://img.shields.io/badge/Tailwind-3.4-38B2AC?style=flat&logo=tailwind-css)](https://tailwindcss.com/)
 [![Docker Ready](https://img.shields.io/badge/Docker-Single--Command%20Ready-2496ED?style=flat&logo=docker)](https://www.docker.com/)
+[![Live Demo](https://img.shields.io/badge/Live%20Demo-flow--pulse--m7w5.onrender.com-success?style=flat&logo=render)](https://flow-pulse-m7w5.onrender.com)
 [![Evaluation Pass](https://img.shields.io/badge/Judge%20Fast--Pass-Zero%20Secret%20Keys%20Required-success?style=flat)]()
 [![PWA Cross-Platform](https://img.shields.io/badge/PWA-Mac%20%7C%20Android%20%7C%20Windows-FF9800?style=flat)]()
 [![Hackathon](https://img.shields.io/badge/Scaler%20×%20Wispr%20Flow-National%20Hackathon-FF5722?style=flat)](https://scaler.com/)
@@ -15,6 +16,7 @@
 > **🏆 Built for the Scaler × Wispr Flow National Hackathon ("India Runs on Voice")**  
 > **Track:** Track 04 — Small Business (Retail OS for Bharat)  
 > **Theme:** Small Business  
+> **Live Deployed URL:** [https://flow-pulse-m7w5.onrender.com](https://flow-pulse-m7w5.onrender.com)  
 > **GitHub Repository:** [https://github.com/SriniLabs/Flow-Pulse](https://github.com/SriniLabs/Flow-Pulse)  
 > **Official Pitch Deck (PDF):** [Flow_Pulse_Pitch_Deck.pdf](./public/Flow_Pulse_Pitch_Deck.pdf)  
 > **Docker Setup:** Single-command run with `docker compose up` (Zero API keys required)
@@ -210,33 +212,13 @@ npm run dev
 ```
 Open **[http://localhost:3000](http://localhost:3000)** in your browser.
 
-> **💡 Judge Fast-Pass Tip:** When you open the application, tap the **"Launch Demo ⚡"** button on the setup modal to instantly pre-load Sharma Hardware & Electricals with authentic Indian inventory, active alerts, and contractor debts.
-
 ---
 
-### Option C: 1-Click Cloud Deployment (Netlify, Render & Vercel)
+### Option C: Live Cloud Deployment (Render)
 
-Flow Pulse includes pre-configured deployment manifests for all leading cloud platforms:
-
-| Platform | Manifest | 1-Click Deploy Link |
-|---|---|---|
-| **Netlify** | [`netlify.toml`](./netlify.toml) | [![Deploy to Netlify](https://www.netlify.com/img/deploy/button.svg)](https://app.netlify.com/start/deploy?repository=https://github.com/SriniLabs/Flow-Pulse) |
-| **Render** | [`render.yaml`](./render.yaml) | [![Deploy to Render](https://render.com/images/deploy-to-render-button.svg)](https://render.com/deploy?repo=https://github.com/SriniLabs/Flow-Pulse) |
-| **Vercel** | Native Next.js 15 | [![Deploy with Vercel](https://vercel.com/button)](https://vercel.com/new/clone?repository-url=https%3A%2F%2Fgithub.com%2FSriniLabs%2FFlow-Pulse) |
-
-#### Deploying on Netlify (Step-by-Step):
-1. Sign in to [app.netlify.com](https://app.netlify.com).
-2. Click **"Add new site"** $\to$ **"Import an existing project"**.
-3. Select **GitHub** and choose `SriniLabs/Flow-Pulse`.
-4. Netlify will auto-detect `netlify.toml` (`npm run build`, publish directory `.next`).
-5. Click **"Deploy Flow-Pulse"**. Your site goes live at `https://<your-site-name>.netlify.app`!
-
-#### Deploying on Render (Step-by-Step):
-1. Sign in to [dashboard.render.com](https://dashboard.render.com).
-2. Click **"New +"** $\to$ **"Web Service"** (or **"Blueprint"**).
-3. Connect repository: `https://github.com/SriniLabs/Flow-Pulse`.
-4. Render will auto-detect `render.yaml` with Node.js runtime and start command `npm run start`.
-5. Click **"Create Web Service"**. Your live URL will be `https://flow-pulse-xxx.onrender.com`!
+The application is deployed live in production:
+- **Live URL:** [https://flow-pulse-m7w5.onrender.com](https://flow-pulse-m7w5.onrender.com)
+- Instant access with 0 setup required across desktop and mobile browsers.
 
 ---
 

@@ -112,7 +112,8 @@ function buildMasterProposal() {
   doc.setFont("helvetica", "normal");
   doc.setFontSize(8);
   doc.setTextColor(255, 225, 180);
-  doc.text("Track 04: Small Business | Submission Date: Nov 30, 2026 | Extension of Round 1 Idea", margin, 46);
+  doc.text("Track 04: Small Business | Submission Date: Nov 30, 2026 | Extension of Round 1 Idea", margin, 43.5);
+  doc.text("Live Cloud App: https://flow-pulse-m7w5.onrender.com | GitHub: SriniLabs/Flow-Pulse", margin, 49.5);
 
   // Executive Abstract Card
   let curY = 66;
@@ -174,8 +175,8 @@ function buildMasterProposal() {
 
   const checklistItems = [
     {
-      title: "1. Code on GitHub with Single-Command Docker Deployment",
-      desc: "Clean Next.js 15 repository containerized with a production multi-stage Dockerfile and docker-compose.yml. Evaluators can run the entire system with one command ('docker compose up') on port 3000."
+      title: "1. GitHub Codebase, Single-Command Docker & Live Cloud Deployment",
+      desc: "Clean Next.js 15 repository with production multi-stage Dockerfile ('docker compose up' on port 3000) and deployed live at https://flow-pulse-m7w5.onrender.com for instant evaluator access."
     },
     {
       title: "2. Zero-Secret Key Judge Fast-Pass (Runs Out of the Box)",
