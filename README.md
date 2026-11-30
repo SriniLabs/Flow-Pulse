@@ -214,6 +214,32 @@ Open **[http://localhost:3000](http://localhost:3000)** in your browser.
 
 ---
 
+### Option C: 1-Click Cloud Deployment (Netlify, Render & Vercel)
+
+Flow Pulse includes pre-configured deployment manifests for all leading cloud platforms:
+
+| Platform | Manifest | 1-Click Deploy Link |
+|---|---|---|
+| **Netlify** | [`netlify.toml`](./netlify.toml) | [![Deploy to Netlify](https://www.netlify.com/img/deploy/button.svg)](https://app.netlify.com/start/deploy?repository=https://github.com/SriniLabs/Flow-Pluse) |
+| **Render** | [`render.yaml`](./render.yaml) | [![Deploy to Render](https://render.com/images/deploy-to-render-button.svg)](https://render.com/deploy?repo=https://github.com/SriniLabs/Flow-Pluse) |
+| **Vercel** | Native Next.js 15 | [![Deploy with Vercel](https://vercel.com/button)](https://vercel.com/new/clone?repository-url=https%3A%2F%2Fgithub.com%2FSriniLabs%2FFlow-Pluse) |
+
+#### Deploying on Netlify (Step-by-Step):
+1. Sign in to [app.netlify.com](https://app.netlify.com).
+2. Click **"Add new site"** $\to$ **"Import an existing project"**.
+3. Select **GitHub** and choose `SriniLabs/Flow-Pluse`.
+4. Netlify will auto-detect `netlify.toml` (`npm run build`, publish directory `.next`).
+5. Click **"Deploy Flow-Pluse"**. Your site goes live at `https://<your-site-name>.netlify.app`!
+
+#### Deploying on Render (Step-by-Step):
+1. Sign in to [dashboard.render.com](https://dashboard.render.com).
+2. Click **"New +"** $\to$ **"Web Service"** (or **"Blueprint"**).
+3. Connect repository: `https://github.com/SriniLabs/Flow-Pluse`.
+4. Render will auto-detect `render.yaml` with Node.js runtime and start command `npm run start`.
+5. Click **"Create Web Service"**. Your live URL will be `https://flow-pulse-xxx.onrender.com`!
+
+---
+
 ## 📂 Repository Structure
 
 ```
