@@ -1,23 +1,43 @@
 import { NextResponse } from "next/server";
-import { initialProducts, initialCustomers, initialOrders, Order, OrderItem } from "@/lib/mock-db";
+import { initialProducts, initialCustomers, Order, OrderItem } from "@/lib/mock-db";
+
+// Security helper: sanitize plain text input
+function sanitizeInput(str: unknown, maxLen = 500): string {
+  if (typeof str !== "string") return "";
+  return str
+    .replace(/[<>'"`;]/g, "") // strip dangerous injection characters
+    .trim()
+    .slice(0, maxLen);
+}
 
 export async function POST(req: Request) {
   try {
     const body = await req.json();
-    const { transcript, customerHint, channel = "WHATSAPP_VOICE" } = body;
+    const rawTranscript = sanitizeInput(body?.transcript, 1000);
+    const rawCustomerHint = sanitizeInput(body?.customerHint, 100);
+    const rawChannel = sanitizeInput(body?.channel, 50);
+    const channel: "INBOUND_CALL" | "WHATSAPP_VOICE" | "DESKTOP_FLOW" =
+      rawChannel === "INBOUND_CALL" || rawChannel === "DESKTOP_FLOW"
+        ? rawChannel
+        : "WHATSAPP_VOICE";
 
-    if (!transcript) {
-      return NextResponse.json({ error: "No voice transcript provided" }, { status: 400 });
+    if (!rawTranscript) {
+      return NextResponse.json(
+        { error: "Invalid or empty voice transcript" },
+        { status: 400 }
+      );
     }
 
-    const lowerText = transcript.toLowerCase();
+    const lowerText = rawTranscript.toLowerCase();
 
     // 1. UOM Normalization (Indian Vernacular -> Canonical)
-    // bori/katta -> 50kg bag, lachhi/bundle -> bundle, dibba -> 1L, balti -> 20L
     let detectedQty = 1;
     const qtyMatch = lowerText.match(/(\d+)\s*(bag|bori|katta|bundle|roll|lachhi|dibba|balti|piece|box|cup|plate)?/);
     if (qtyMatch && qtyMatch[1]) {
-      detectedQty = parseInt(qtyMatch[1], 10);
+      const parsed = parseInt(qtyMatch[1], 10);
+      if (!isNaN(parsed) && parsed > 0 && parsed <= 10000) {
+        detectedQty = parsed;
+      }
     }
 
     // 2. Identify Target Product from catalog aliases
@@ -36,7 +56,7 @@ export async function POST(req: Request) {
       } else if (lowerText.includes("switch") || lowerText.includes("roma")) {
         matchedProduct = initialProducts[4];
       } else {
-        matchedProduct = initialProducts[0]; // fallback
+        matchedProduct = initialProducts[0]; // safe fallback
       }
     }
 
@@ -44,7 +64,10 @@ export async function POST(req: Request) {
     let discountPercent = 0;
     const discMatch = lowerText.match(/(\d+)\s*%\s*(discount|kam|off)?/);
     if (discMatch && discMatch[1]) {
-      discountPercent = parseFloat(discMatch[1]);
+      const parsedDisc = parseFloat(discMatch[1]);
+      if (!isNaN(parsedDisc) && parsedDisc >= 0 && parsedDisc <= 100) {
+        discountPercent = parsedDisc;
+      }
     }
 
     // 4. Calculate Margin & Safe Pricing
@@ -53,12 +76,12 @@ export async function POST(req: Request) {
       unitPrice = unitPrice * (1 - discountPercent / 100);
     }
 
-    // Margin Alert Check (Safety Guard)
+    // Deterministic Margin Guard Floor Clamp (Zero LLM Hallucination)
     let marginWarning = false;
     let marginWarningMsg = "";
     if (unitPrice < matchedProduct.floorPrice) {
       marginWarning = true;
-      marginWarningMsg = `Warning: Wholesale cost is Rs ${matchedProduct.wholesaleCost}. Quoting Rs ${unitPrice.toFixed(0)} breaches minimum floor price (Rs ${matchedProduct.floorPrice}). Adjusted to safe floor.`;
+      marginWarningMsg = `Warning: Wholesale cost is Rs. ${matchedProduct.wholesaleCost}. Quoting Rs. ${unitPrice.toFixed(0)} breaches minimum floor price (Rs. ${matchedProduct.floorPrice}). Clamped to protected floor.`;
       unitPrice = matchedProduct.floorPrice;
     }
 
@@ -68,11 +91,10 @@ export async function POST(req: Request) {
     const marginPercent = ((marginAmount / total) * 100);
 
     // 5. Contact Sync & Phonebook Lookup
-    let customerName = customerHint || "Walk-in Customer";
+    let customerName = rawCustomerHint || "Walk-in Customer";
     let customerPhone = "+91 98450 12345";
     let contactMatched = false;
 
-    // Check against initialCustomers or custom phone patterns
     for (const c of initialCustomers) {
       const nameLower = c.name.toLowerCase();
       const firstName = nameLower.split(" ")[0];
@@ -108,10 +130,10 @@ export async function POST(req: Request) {
       }
     }
 
-    // Friendly AI PA Conversational Response:
-    let paResponse = `Haan ji bhaiya! Maine ${customerName} ka number phone contacts se sync kar liya (${customerPhone}). ${detectedQty} ${matchedProduct.name} ka estimate ready hai, total Rs ${total.toFixed(0)} hua.`;
+    // Friendly Conversational PA Response:
+    let paResponse = `Haan ji bhaiya! Maine ${customerName} ka number phone contacts se sync kar liya (${customerPhone}). ${detectedQty} ${matchedProduct.name} ka estimate ready hai, total Rs. ${total.toFixed(0)} hua.`;
     if (marginWarning) {
-      paResponse += ` Dhyan rahe, wholesale cost Rs ${matchedProduct.wholesaleCost} hai, isliye discount ko safe floor price pe rakh diya hai taaki dukaan ka nuksaan na ho.`;
+      paResponse += ` Dhyan rahe, wholesale cost Rs. ${matchedProduct.wholesaleCost} hai, isliye discount ko safe floor price pe rakh diya hai taaki dukaan ka nuksaan na ho.`;
     }
     paResponse += ` WhatsApp message draft ho gaya hai, ek tap karke bhej doon?`;
 
@@ -150,7 +172,7 @@ export async function POST(req: Request) {
       marginWarning,
       marginWarningMsg,
       parsed: {
-        raw: transcript,
+        raw: rawTranscript,
         detectedQty,
         productName: matchedProduct.name,
         discountApplied: `${discountPercent}%`,
@@ -158,7 +180,10 @@ export async function POST(req: Request) {
         marginPercent: `${marginPercent.toFixed(1)}%`,
       }
     });
-  } catch (error: any) {
-    return NextResponse.json({ error: error.message || "Voice processing failed" }, { status: 500 });
+  } catch (err: unknown) {
+    return NextResponse.json(
+      { error: "Internal processing error. Request failed safely." },
+      { status: 500 }
+    );
   }
 }

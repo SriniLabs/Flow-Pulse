@@ -1,21 +1,29 @@
 import { NextResponse } from "next/server";
-import { initialProducts, initialAlerts } from "@/lib/mock-db";
+
+// Security helper: sanitize file / invoice identifier
+function sanitizeFilename(str: unknown): string {
+  if (typeof str !== "string") return "invoice_upload.jpg";
+  return str
+    .replace(/[^a-zA-Z0-9._-]/g, "") // strictly allow safe filename chars
+    .slice(0, 100);
+}
 
 export async function POST(req: Request) {
   try {
     const body = await req.json();
-    const { simulatedInvoiceName = "Supplier_Invoice_Birla_Distributors.jpg" } = body;
+    const invoiceName = sanitizeFilename(body?.simulatedInvoiceName);
 
-    // Simulating Gemini Vision OCR extraction from a paper distributor bill
+    // Simulated 1-Shot Vision OCR extraction from paper distributor bill
     const extractedData = {
       supplierName: "Birla & Sons Wholesale Distributors",
       invoiceDate: "22 Nov 2026",
       invoiceNumber: "INV-9921",
+      filename: invoiceName,
       extractedItems: [
         {
           name: "Birla White Cement (50kg)",
           previousCost: 340,
-          newWholesaleCost: 355, // Price surge detected!
+          newWholesaleCost: 355, // Price surge detected
           quantityReceived: 50,
           priceSurgeDetected: true,
           oldMargin: "12.8%",
@@ -42,10 +50,13 @@ export async function POST(req: Request) {
       alertGenerated: {
         type: "PRICE_DRIFT",
         title: "Wholesale Price Surge Detected on Cement",
-        message: "Birla Cement wholesale cost increased by Rs 15 (Rs 340 -> Rs 355). Suggested retail target price adjusted to Rs 405 to protect 12% margin.",
+        message: "Birla Cement wholesale cost increased by Rs. 15 (Rs. 340 -> Rs. 355). Suggested retail target price adjusted to Rs. 405 to protect 12% margin.",
       }
     });
-  } catch (error: any) {
-    return NextResponse.json({ error: error.message }, { status: 500 });
+  } catch (err: unknown) {
+    return NextResponse.json(
+      { error: "Bill scan processing failed safely." },
+      { status: 500 }
+    );
   }
 }

@@ -39,15 +39,15 @@ function buildMasterProposal() {
     doc.setTextColor(255, 225, 180);
     doc.text(sectionCategory.toUpperCase(), margin, 8.5);
 
+    doc.setFont("helvetica", "normal");
+    doc.setFontSize(7.5);
+    doc.setTextColor(255, 225, 180);
+    doc.text("Scaler x Wispr Flow | Track 04: Small Business", pageWidth - margin, 8.5, { align: "right" });
+
     doc.setFont("helvetica", "bold");
     doc.setFontSize(11.5);
     doc.setTextColor(...cWhite);
     doc.text(pageTitle, margin, 16.5);
-
-    doc.setFont("helvetica", "normal");
-    doc.setFontSize(7.5);
-    doc.setTextColor(255, 225, 180);
-    doc.text("Scaler x Wispr Flow | Track 04: Small Business", pageWidth - margin, 16.5, { align: "right" });
   }
 
   // Helper: Bottom Footer for all pages
@@ -441,7 +441,7 @@ function buildMasterProposal() {
   doc.setFontSize(8);
   doc.setTextColor(...cEspresso);
   const mgDetails = [
-    "- Why Generic AI Fails: If an LLM is asked to negotiate, it frequently gives away margin to be 'polite' or misinterprets contractor bargaining prompts ('Bhaiya ₹350 laga do na'). In retail, a 5% pricing error wipes out 100% of merchant net profit.",
+    "- Why Generic AI Fails: If an LLM is asked to negotiate, it frequently gives away margin to be 'polite' or misinterprets contractor bargaining prompts ('Bhaiya Rs. 350 laga do na'). In retail, a 5% pricing error wipes out 100% of merchant net profit.",
     "- Mathematical Floor Clamp Engine: Margin Guard does not rely on LLM prompts for pricing security. It is implemented as an immutable mathematical clamp:",
     "       finalUnitPrice = Math.max(parsedOrDiscountedRate, product.floorPrice);",
     "- Concrete Counter Example: Birla White Cement wholesale cost is Rs. 340, retail target is Rs. 390, and the protected floor price is Rs. 365 (guaranteeing a 7.3% survival margin). When contractor Ravi demands Rs. 355, Margin Guard auto-clamps the quote to Rs. 365, displays an amber shield warning ('Margin Guard Clamped: Below Floor'), and prevents a Rs. 100 profit loss on 10 bags.",
@@ -555,7 +555,7 @@ function buildMasterProposal() {
 
   // Feature 3: Polite Khata Collector Card
   const card6AH = 96;
-  renderCard(margin, curY, contentWidth, card6AH, "Feature 3: Polite Khata Voice Collector (विनम्र उधारी वसूली)");
+  renderCard(margin, curY, contentWidth, card6AH, "Feature 3: Polite Khata Voice Collector (Namaste Udhaari Recovery)");
 
   doc.setFont("helvetica", "bold");
   doc.setFontSize(9.5);
@@ -586,7 +586,7 @@ function buildMasterProposal() {
   // Feature 4: Voice Galla Ledger Card
   curY += card6AH + 6;
   const card6BH = 96;
-  renderCard(margin, curY, contentWidth, card6BH, "Feature 4: Voice Galla Ledger & Night Cash Tally (गल्ला मिलान)");
+  renderCard(margin, curY, contentWidth, card6BH, "Feature 4: Voice Galla Ledger & Night Cash Tally (Daily Cash Reconciler)");
 
   doc.setFont("helvetica", "bold");
   doc.setFontSize(9.5);
@@ -637,7 +637,7 @@ function buildMasterProposal() {
 
   // Feature 5: Voice Godown Shelf Finder Card
   const card7AH = 68;
-  renderCard(margin, curY, contentWidth, card7AH, "Feature 5: Voice Shelf & Godown Finder (दुकान व गोदाम लोकेटर)");
+  renderCard(margin, curY, contentWidth, card7AH, "Feature 5: Voice Shelf & Godown Finder (Fast Inventory Locator)");
 
   doc.setFont("helvetica", "bold");
   doc.setFontSize(9.5);
@@ -946,11 +946,6 @@ function buildMasterProposal() {
   const pdfBytes = doc.output();
   fs.writeFileSync(outputPath, pdfBytes, "binary");
   console.log("Master Proposal PDF successfully built: " + outputPath + " (" + pdfBytes.length + " bytes, " + totalPages + " pages)");
-
-  // Copy to brain artifact directory for user
-  const brainPath = "/Users/srinivasakamathb/.gemini/antigravity/brain/8560d1bc-cb5f-42c4-9afe-d9ddc25e5295/Flow_Pulse_Pitch_Deck.pdf";
-  fs.writeFileSync(brainPath, pdfBytes, "binary");
-  console.log("Master Proposal PDF copied to artifact directory: " + brainPath);
 }
 
 buildMasterProposal();

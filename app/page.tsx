@@ -588,7 +588,7 @@ export default function CounterCockpit() {
       )}
 
       {/* Top Luxury Executive Header */}
-      <header className="glass-panel p-4 sm:p-5 rounded-3xl mb-7 flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
+      <header className="glass-panel p-4 sm:p-5 rounded-3xl mb-7 flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4 relative z-40">
         <div className="flex items-center gap-3.5">
           <div className="w-12 h-12 rounded-2xl bg-gradient-to-tr from-amber-700 via-orange-600 to-amber-500 p-[1.5px] shadow-lg shadow-orange-700/25">
             <div className="w-full h-full bg-pearl-50 dark:bg-espresso-950 rounded-[14px] flex items-center justify-center overflow-hidden">
@@ -640,7 +640,7 @@ export default function CounterCockpit() {
           </button>
 
           {/* Multilingual Voice Language Switcher Dropdown */}
-          <div className="relative">
+          <div className="relative z-50">
             <button
               onClick={() => setShowLangMenu(!showLangMenu)}
               className="flex items-center gap-1.5 px-3.5 py-2 rounded-xl border-2 transition-all text-xs font-bold shadow-sm cursor-pointer bg-white hover:bg-pearl-100 border-bronze-300/80 text-espresso-950 shadow-pearl-200 dark:bg-espresso-900 dark:hover:bg-espresso-850 dark:border-bronze-700/50 dark:text-bronze-200"
@@ -652,35 +652,43 @@ export default function CounterCockpit() {
             </button>
 
             {showLangMenu && (
-              <div className="absolute right-0 mt-2 w-48 bg-white dark:bg-espresso-900 border-2 border-bronze-300 dark:border-bronze-700/50 rounded-2xl shadow-2xl z-50 p-1.5 animate-in fade-in slide-in-from-top-2">
-                <div className="text-[10px] font-mono font-bold text-espresso-500 uppercase px-2.5 py-1 border-b border-bronze-100 dark:border-espresso-800 mb-1">
-                  🎙️ Spoken Voice Language
+              <>
+                {/* Invisible fixed overlay backdrop to dismiss on click outside */}
+                <div
+                  className="fixed inset-0 z-[90]"
+                  onClick={() => setShowLangMenu(false)}
+                />
+                <div className="absolute right-0 top-full mt-2 w-56 bg-white dark:bg-espresso-900 border-2 border-bronze-300 dark:border-bronze-700/70 rounded-2xl shadow-2xl z-[100] p-1.5 animate-in fade-in slide-in-from-top-2">
+                  <div className="text-[10px] font-mono font-bold text-espresso-500 uppercase px-2.5 py-1.5 border-b border-bronze-100 dark:border-espresso-800 mb-1 flex items-center justify-between">
+                    <span>🎙️ Spoken Voice</span>
+                    <span className="text-[9px] font-semibold text-amber-700 dark:text-amber-400">Smooth Baritone</span>
+                  </div>
+                  {(Object.keys(SUPPORTED_LANGUAGES) as LanguageCode[]).map((lCode) => {
+                    const langMeta = SUPPORTED_LANGUAGES[lCode];
+                    const isSelected = currentLang === lCode;
+                    return (
+                      <button
+                        key={lCode}
+                        onClick={() => {
+                          handleSwitchLanguage(lCode);
+                          setShowLangMenu(false);
+                        }}
+                        className={`w-full text-left px-3 py-2 rounded-xl text-xs font-bold transition flex items-center justify-between cursor-pointer ${
+                          isSelected
+                            ? "bg-amber-100 text-cognac-950 font-black dark:bg-cognac-950 dark:text-bronze-300 ring-1 ring-amber-400/60"
+                            : "hover:bg-pearl-100 text-espresso-800 dark:hover:bg-espresso-850 dark:text-pearl-100"
+                        }`}
+                      >
+                        <span className="flex items-center gap-2">
+                          <span className="text-sm">{langMeta.flag}</span>
+                          <span className="font-semibold">{langMeta.nativeLabel}</span>
+                        </span>
+                        <span className="text-[10px] font-mono font-medium text-espresso-500 dark:text-espresso-400">{langMeta.label}</span>
+                      </button>
+                    );
+                  })}
                 </div>
-                {(Object.keys(SUPPORTED_LANGUAGES) as LanguageCode[]).map((lCode) => {
-                  const langMeta = SUPPORTED_LANGUAGES[lCode];
-                  const isSelected = currentLang === lCode;
-                  return (
-                    <button
-                      key={lCode}
-                      onClick={() => {
-                        handleSwitchLanguage(lCode);
-                        setShowLangMenu(false);
-                      }}
-                      className={`w-full text-left px-3 py-1.5 rounded-xl text-xs font-bold transition flex items-center justify-between cursor-pointer ${
-                        isSelected
-                          ? "bg-amber-100 text-cognac-950 font-black dark:bg-cognac-950 dark:text-bronze-300"
-                          : "hover:bg-pearl-100 text-espresso-800 dark:hover:bg-espresso-850 dark:text-pearl-100"
-                      }`}
-                    >
-                      <span className="flex items-center gap-1.5">
-                        <span>{langMeta.flag}</span>
-                        <span>{langMeta.nativeLabel}</span>
-                      </span>
-                      <span className="text-[10px] font-mono font-normal text-espresso-500">{langMeta.label}</span>
-                    </button>
-                  );
-                })}
-              </div>
+              </>
             )}
           </div>
 

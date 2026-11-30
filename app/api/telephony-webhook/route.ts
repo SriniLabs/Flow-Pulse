@@ -1,10 +1,20 @@
 import { NextResponse } from "next/server";
 import { initialProducts, Order } from "@/lib/mock-db";
 
+// Security helper: sanitize plain text input
+function sanitizeInput(str: unknown, maxLen = 300): string {
+  if (typeof str !== "string") return "";
+  return str
+    .replace(/[<>'"`;]/g, "")
+    .trim()
+    .slice(0, maxLen);
+}
+
 export async function POST(req: Request) {
   try {
     const body = await req.json();
-    const { callerPhone = "+91 98450 77889", callerText = "Bhaiya Finolex 2.5 wire aur 10 bori cement chahiye" } = body;
+    const callerPhone = sanitizeInput(body?.callerPhone, 30) || "+91 98450 77889";
+    const callerText = sanitizeInput(body?.callerText, 500) || "Bhaiya Finolex 2.5 wire aur 10 bori cement chahiye";
 
     const lower = callerText.toLowerCase();
 
@@ -37,7 +47,6 @@ export async function POST(req: Request) {
     }
 
     // 2. Customer Order Flow
-    // Check if Finolex is requested (Finolex has stock: 2, so if > 2, trigger substitute upsell)
     let substitutePitched = false;
     let spokenReply = "";
     let orderedItem = initialProducts[0]; // Cement default
@@ -90,7 +99,10 @@ export async function POST(req: Request) {
       order: newOrder,
       notificationToOwner: `🔔 New Order captured via Call from ${callerPhone}: 10x ${orderedItem.name} (Rs ${orderedItem.targetPrice * 10}). WhatsApp invoice dispatched!`,
     });
-  } catch (error: any) {
-    return NextResponse.json({ error: error.message }, { status: 500 });
+  } catch (err: unknown) {
+    return NextResponse.json(
+      { error: "Telephony webhook processing failed safely." },
+      { status: 500 }
+    );
   }
 }
