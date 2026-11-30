@@ -48,6 +48,16 @@ import {
   GallaExpense
 } from "@/lib/mock-db";
 import { generateOrderPdf } from "@/lib/pdf-service";
+import {
+  LanguageCode,
+  SUPPORTED_LANGUAGES,
+  getDebriefSpeech,
+  getKhataSpeech,
+  getGallaTallySpeech,
+  getShelfLocationSpeech,
+  getTelephonySpeech,
+  playSmoothMaleVoice,
+} from "@/lib/translations";
 
 interface ShopProfile {
   shopName: string;
@@ -93,6 +103,10 @@ export default function CounterCockpit() {
   const [theme, setTheme] = useState<"dark" | "light">("light");
   const [mounted, setMounted] = useState(false);
 
+  // Language & Male Voice State (Hindi, English, Kannada, Tamil, Telugu, Malayalam)
+  const [currentLang, setCurrentLang] = useState<LanguageCode>("hi");
+  const [showLangMenu, setShowLangMenu] = useState(false);
+
   // Shop Profile & Onboarding State
   const [shopProfile, setShopProfile] = useState<ShopProfile>(defaultProfile);
   const [profileDraft, setProfileDraft] = useState<ShopProfile>(defaultProfile);
@@ -109,6 +123,20 @@ export default function CounterCockpit() {
     } else {
       setTheme("light");
       applyTheme("light");
+    }
+
+    // Restore Voice Language
+    const savedLang = localStorage.getItem("flowpulse_lang") as LanguageCode | null;
+    if (savedLang && SUPPORTED_LANGUAGES[savedLang]) {
+      setCurrentLang(savedLang);
+    }
+
+    // Initialize browser speech synthesis voices for smooth male voice selection
+    if (typeof window !== "undefined" && "speechSynthesis" in window) {
+      window.speechSynthesis.getVoices();
+      window.speechSynthesis.onvoiceschanged = () => {
+        window.speechSynthesis.getVoices();
+      };
     }
 
     // Register PWA Service Worker for mobile install
@@ -159,6 +187,16 @@ export default function CounterCockpit() {
     applyTheme(nextTheme);
   };
 
+  const handleSwitchLanguage = (lang: LanguageCode) => {
+    setCurrentLang(lang);
+    try {
+      localStorage.setItem("flowpulse_lang", lang);
+    } catch (e) {}
+    const meta = SUPPORTED_LANGUAGES[lang];
+    showToast(`🌐 Language: ${meta.nativeLabel} (${meta.label}) · Smooth Male Voice`);
+    playSmoothMaleVoice(meta.switchAnnouncement, lang);
+  };
+
   const handleSaveProfile = (profileToSave: ShopProfile) => {
     setShopProfile(profileToSave);
     if (profileToSave.phone) {
@@ -202,7 +240,7 @@ export default function CounterCockpit() {
 
   const getDebriefText = () => {
     const owner = shopProfile.ownerName.split(" ")[0] || "Bhaiya";
-    return `Namaste ${owner} ji! Aapke jaane ke baad dukaan par chaar main events hue. Pehla, chhah customer calls aayi thi jisme se humne saat hazaar chhah sau rupaye ka order confirm kar diya — Rajesh Sharma ji ne das bori cement aur wire book ki hai. Doosra, ek HDFC Bank ki loan spam call aayi thi, maine polite mana karke auto-hangup kar diya. Teesa, cement ka delivery tempo dukaan ke bahar khada hai, staff ko unload karne bolna hai. Aur chautha, wholesale mein cement pandrah rupaye mehenga hua hai, maine dukaan ka munafa safe rakhne ke liye floor price auto-adjust kar diya hai. Aapki dukaan ka munafa aur maal bilkul surakshit hai!`;
+    return getDebriefSpeech(currentLang, owner, shopProfile.shopName);
   };
 
   const handleToggleDebrief = () => {
@@ -214,16 +252,13 @@ export default function CounterCockpit() {
     } else {
       setIsDebriefPlaying(true);
       setShowDebriefModal(true);
-      if (typeof window !== "undefined" && "speechSynthesis" in window) {
-        window.speechSynthesis.cancel();
-        const text = getDebriefText();
-        const utterance = new SpeechSynthesisUtterance(text);
-        utterance.lang = "hi-IN";
-        utterance.rate = 0.95;
-        utterance.onend = () => setIsDebriefPlaying(false);
-        utterance.onerror = () => setIsDebriefPlaying(false);
-        window.speechSynthesis.speak(utterance);
-      }
+      const text = getDebriefText();
+      playSmoothMaleVoice(
+        text,
+        currentLang,
+        () => setIsDebriefPlaying(false),
+        () => setIsDebriefPlaying(false)
+      );
     }
   };
 
@@ -244,15 +279,9 @@ export default function CounterCockpit() {
     setTimeout(() => setToast(null), 4000);
   };
 
-  // Browser Text-To-Speech for real spoken audio
+  // Browser Text-To-Speech with Smooth Male Voice Tuning
   const speakText = (text: string) => {
-    if (typeof window !== "undefined" && "speechSynthesis" in window) {
-      window.speechSynthesis.cancel();
-      const utterance = new SpeechSynthesisUtterance(text);
-      utterance.lang = "hi-IN";
-      utterance.rate = 1.0;
-      window.speechSynthesis.speak(utterance);
-    }
+    playSmoothMaleVoice(text, currentLang);
   };
 
   // Real Microphone Recording using Web Speech API
@@ -458,19 +487,16 @@ export default function CounterCockpit() {
       return;
     }
     const days = customer.daysPending || 14;
-    const politeSpeech = `${customer.name} ji, Ram-Ram! ${shopProfile.shopName} se anurodh kar rahe hain. Aapka pichhla balance rupaye ${customer.outstandingBalance.toLocaleString("en-IN")} bacha hua hai, jo pichhle ${days} dino se pending hai. Kripya samay milte hi counter par aakar ya diye gaye UPI link par payment kar dijiye. Bohot dhanyawad!`;
+    const politeSpeech = getKhataSpeech(currentLang, customer.name, shopProfile.shopName, customer.outstandingBalance, days);
 
     setPlayingKhataId(customer.id);
-    if (typeof window !== "undefined" && "speechSynthesis" in window) {
-      window.speechSynthesis.cancel();
-      const utterance = new SpeechSynthesisUtterance(politeSpeech);
-      utterance.lang = "hi-IN";
-      utterance.rate = 0.95;
-      utterance.onend = () => setPlayingKhataId(null);
-      utterance.onerror = () => setPlayingKhataId(null);
-      window.speechSynthesis.speak(utterance);
-    }
-    showToast(`🎙️ Playing Polite Khata Voice Note for ${customer.name}...`);
+    playSmoothMaleVoice(
+      politeSpeech,
+      currentLang,
+      () => setPlayingKhataId(null),
+      () => setPlayingKhataId(null)
+    );
+    showToast(`🎙️ Playing Polite Khata Voice Note in ${SUPPORTED_LANGUAGES[currentLang].nativeLabel} for ${customer.name}...`);
   };
 
   const handleSendKhataWhatsApp = (customer: Customer) => {
@@ -507,20 +533,16 @@ export default function CounterCockpit() {
     const totalExpenses = gallaExpenses.reduce((sum, e) => sum + e.amount, 0);
     const cashSales = 8400; // Counter cash baseline
     const expectedDrawerCash = openingCash + cashSales - totalExpenses;
-
-    const tallySpeech = `Namaste Seth ji! Aaj ka galla tally bilkul taiyyar hai. Subah ka opening cash ${openingCash.toLocaleString("en-IN")} rupaye tha. Din ki kul cash bikri ${cashSales.toLocaleString("en-IN")} rupaye hui hai, aur galle se chhutta kharcha ${totalExpenses.toLocaleString("en-IN")} rupaye kata hai. Toh abhi aapke counter galle me theek ${expectedDrawerCash.toLocaleString("en-IN")} rupaye cash hone chahiye. Galla ekdum match hai!`;
+    const tallySpeech = getGallaTallySpeech(currentLang, openingCash, cashSales, totalExpenses, expectedDrawerCash);
 
     setIsTallyPlaying(true);
-    if (typeof window !== "undefined" && "speechSynthesis" in window) {
-      window.speechSynthesis.cancel();
-      const utterance = new SpeechSynthesisUtterance(tallySpeech);
-      utterance.lang = "hi-IN";
-      utterance.rate = 0.95;
-      utterance.onend = () => setIsTallyPlaying(false);
-      utterance.onerror = () => setIsTallyPlaying(false);
-      window.speechSynthesis.speak(utterance);
-    }
-    showToast(`🎙️ Speaking Night Cash Tally: ₹${expectedDrawerCash.toLocaleString("en-IN")} in drawer!`);
+    playSmoothMaleVoice(
+      tallySpeech,
+      currentLang,
+      () => setIsTallyPlaying(false),
+      () => setIsTallyPlaying(false)
+    );
+    showToast(`🎙️ Night Cash Tally spoken in ${SUPPORTED_LANGUAGES[currentLang].nativeLabel}: ₹${expectedDrawerCash.toLocaleString("en-IN")} in drawer!`);
   };
 
   // 3. Voice Godown & Shelf Finder Handlers
@@ -542,16 +564,13 @@ export default function CounterCockpit() {
     if (matched) {
       setShelfResult(matched);
       setIsShelfSpeaking(true);
-      const narration = `${matched.name} ${matched.shelfLocation || "Front Counter par"} rakha hai. Stock me kul ${matched.stock} bache hain.`;
-      if (typeof window !== "undefined" && "speechSynthesis" in window) {
-        window.speechSynthesis.cancel();
-        const utterance = new SpeechSynthesisUtterance(narration);
-        utterance.lang = "hi-IN";
-        utterance.rate = 1.0;
-        utterance.onend = () => setIsShelfSpeaking(false);
-        utterance.onerror = () => setIsShelfSpeaking(false);
-        window.speechSynthesis.speak(utterance);
-      }
+      const narration = getShelfLocationSpeech(currentLang, matched.name, matched.shelfLocation || "Main Counter", matched.stock);
+      playSmoothMaleVoice(
+        narration,
+        currentLang,
+        () => setIsShelfSpeaking(false),
+        () => setIsShelfSpeaking(false)
+      );
       showToast(`📍 Found: ${matched.name} at ${matched.shelfLocation}`);
     } else {
       showToast(`Item not found for "${query}". Try "Finolex", "Birla", "Anchor", or "Asian Paints".`);
@@ -619,6 +638,51 @@ export default function CounterCockpit() {
             <Store className="w-3.5 h-3.5 text-cognac-700 dark:text-bronze-400" />
             <span>Store Profile</span>
           </button>
+
+          {/* Multilingual Voice Language Switcher Dropdown */}
+          <div className="relative">
+            <button
+              onClick={() => setShowLangMenu(!showLangMenu)}
+              className="flex items-center gap-1.5 px-3.5 py-2 rounded-xl border-2 transition-all text-xs font-bold shadow-sm cursor-pointer bg-white hover:bg-pearl-100 border-bronze-300/80 text-espresso-950 shadow-pearl-200 dark:bg-espresso-900 dark:hover:bg-espresso-850 dark:border-bronze-700/50 dark:text-bronze-200"
+              title="Change Spoken Voice Language: Hindi, English, Kannada, Tamil, Telugu, Malayalam"
+            >
+              <Languages className="w-3.5 h-3.5 text-cognac-700 dark:text-bronze-400" />
+              <span>{SUPPORTED_LANGUAGES[currentLang].flag} {SUPPORTED_LANGUAGES[currentLang].nativeLabel}</span>
+              <span className="text-[9px] text-espresso-500 font-mono">▼</span>
+            </button>
+
+            {showLangMenu && (
+              <div className="absolute right-0 mt-2 w-48 bg-white dark:bg-espresso-900 border-2 border-bronze-300 dark:border-bronze-700/50 rounded-2xl shadow-2xl z-50 p-1.5 animate-in fade-in slide-in-from-top-2">
+                <div className="text-[10px] font-mono font-bold text-espresso-500 uppercase px-2.5 py-1 border-b border-bronze-100 dark:border-espresso-800 mb-1">
+                  🎙️ Spoken Voice Language
+                </div>
+                {(Object.keys(SUPPORTED_LANGUAGES) as LanguageCode[]).map((lCode) => {
+                  const langMeta = SUPPORTED_LANGUAGES[lCode];
+                  const isSelected = currentLang === lCode;
+                  return (
+                    <button
+                      key={lCode}
+                      onClick={() => {
+                        handleSwitchLanguage(lCode);
+                        setShowLangMenu(false);
+                      }}
+                      className={`w-full text-left px-3 py-1.5 rounded-xl text-xs font-bold transition flex items-center justify-between cursor-pointer ${
+                        isSelected
+                          ? "bg-amber-100 text-cognac-950 font-black dark:bg-cognac-950 dark:text-bronze-300"
+                          : "hover:bg-pearl-100 text-espresso-800 dark:hover:bg-espresso-850 dark:text-pearl-100"
+                      }`}
+                    >
+                      <span className="flex items-center gap-1.5">
+                        <span>{langMeta.flag}</span>
+                        <span>{langMeta.nativeLabel}</span>
+                      </span>
+                      <span className="text-[10px] font-mono font-normal text-espresso-500">{langMeta.label}</span>
+                    </button>
+                  );
+                })}
+              </div>
+            )}
+          </div>
 
           {/* Dual Theme Toggle: Bright vs Dark (Persistent) */}
           <button
@@ -1398,7 +1462,7 @@ export default function CounterCockpit() {
                     {/* Spoken Script Preview */}
                     <div className="text-[11px] leading-relaxed text-espresso-800 dark:text-espresso-300 bg-white/70 dark:bg-espresso-950/60 p-3 rounded-xl border border-bronze-100 dark:border-espresso-800 mb-4 font-serif italic relative">
                       <MessageSquareQuote className="w-3.5 h-3.5 text-amber-600 inline mr-1 opacity-70" />
-                      "{cust.name} ji, Ram-Ram! {shopProfile.shopName} se anurodh hai. Aapka pichhla balance ₹{cust.outstandingBalance.toLocaleString("en-IN")} pichhle {days} dino se pending hai. Kripya samay milte hi clear karwa dijiye. Dhanyawad!"
+                      "{getKhataSpeech(currentLang, cust.name, shopProfile.shopName, cust.outstandingBalance, days)}"
                     </div>
                   </div>
 
@@ -1420,7 +1484,7 @@ export default function CounterCockpit() {
                       ) : (
                         <>
                           <Volume2 className="w-4 h-4 text-amber-700 dark:text-amber-400" />
-                          <span>🎙️ Play Polite Hindi Audio Note</span>
+                          <span>🎙️ Play Polite Note ({SUPPORTED_LANGUAGES[currentLang].nativeLabel})</span>
                         </>
                       )}
                     </button>
@@ -1504,7 +1568,7 @@ export default function CounterCockpit() {
                 }`}
               >
                 {isTallyPlaying ? <Radio className="w-4 h-4 animate-spin text-emerald-200" /> : <Volume2 className="w-4 h-4 text-emerald-200" />}
-                <span>{isTallyPlaying ? "Speaking Tally... Tap Stop" : "🎙️ Run Night Voice Tally (हिन्दी Debrief)"}</span>
+                <span>{isTallyPlaying ? "Speaking Tally... Tap Stop" : `🎙️ Run Night Voice Tally (${SUPPORTED_LANGUAGES[currentLang].nativeLabel} Debrief)`}</span>
               </button>
             </div>
           </div>
@@ -1759,16 +1823,17 @@ export default function CounterCockpit() {
                   <div className="flex items-center gap-2">
                     <Volume2 className="w-4 h-4 text-amber-700 dark:text-amber-400 shrink-0" />
                     <span className="italic font-serif">
-                      "{shelfResult.name} {shelfResult.shelfLocation} par hai. Stock me {shelfResult.stock} bache hain."
+                      "{getShelfLocationSpeech(currentLang, shelfResult.name, shelfResult.shelfLocation || "Main Counter", shelfResult.stock)}"
                     </span>
                   </div>
                   <button
                     onClick={() => {
-                      speakText(`${shelfResult.name} ${shelfResult.shelfLocation} par hai. Stock me ${shelfResult.stock} bache hain.`);
+                      const narration = getShelfLocationSpeech(currentLang, shelfResult.name, shelfResult.shelfLocation || "Main Counter", shelfResult.stock);
+                      playSmoothMaleVoice(narration, currentLang);
                     }}
                     className="shrink-0 text-[11px] font-bold bg-amber-600 hover:bg-amber-500 text-white px-2.5 py-1 rounded-lg transition cursor-pointer"
                   >
-                    Replay Audio
+                    Replay Voice ({SUPPORTED_LANGUAGES[currentLang].nativeLabel})
                   </button>
                 </div>
               </div>
@@ -2054,7 +2119,7 @@ export default function CounterCockpit() {
                 <div>
                   <div className="flex items-center gap-2">
                     <span className="text-xs font-extrabold text-cognac-950 dark:text-bronze-200">
-                      {isDebriefPlaying ? "Speaking Voice Debrief (Hindi/Hinglish)..." : "Click to Play Voice Briefing"}
+                      {isDebriefPlaying ? `Speaking Voice Debrief (${SUPPORTED_LANGUAGES[currentLang].nativeLabel} Male Voice)...` : `Click to Play Voice Briefing (${SUPPORTED_LANGUAGES[currentLang].nativeLabel})`}
                     </span>
                     <span className="relative flex h-2 w-2">
                       <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-amber-500 opacity-75"></span>
